@@ -1,0 +1,10 @@
+{
+  "name": "bg27-property-wars",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BG27 Property Wars: a London property trading card game",
+  "scripts": {
+    "sim": "node sim/simulate.js 400 4",
+    "serve": "python3 -m http.server 8080"
+  }
+}

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BG27 Property Wars</title>
+<meta name="claude:search" content="BG27 Property Wars is a single-player property trading card game set in London. You collect developments in nine London districts, charge rent, buy from a public market and play action cards against up to four AI opponents. Win with three completed developments and £20m banked. Dark, minimal card-game interface, a deal-style card game.">
+<meta name="theme-color" content="#0C0D10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230C0D10'/%3E%3Cpath d='M6 26V14h4v12M12 26V8l4-4 4 4v18M22 26V12h4v14' fill='none' stroke='%23FF5A4E' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- Start screen -->
+<main id="start" class="start">
+  <div class="poster">
+    <svg class="skyline" viewBox="0 0 800 260" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF5A4E" stop-opacity=".22"/><stop offset="1" stop-color="#FF5A4E" stop-opacity="0"/></linearGradient>
+      </defs>
+      <circle cx="610" cy="70" r="34" fill="#FF5A4E" opacity=".9"/>
+      <g fill="#16181E" stroke="#2A2E37" stroke-width="1.2">
+        <rect x="20" y="170" width="60" height="90"/><rect x="88" y="140" width="34" height="120"/>
+        <path d="M140 260V120l10-30 10 30v140z"/><rect x="134" y="118" width="32" height="10"/>
+        <rect x="178" y="160" width="70" height="100"/><path d="M262 260v-90q30-60 60 0v90z"/>
+        <path d="M335 260 380 40 425 260z"/><rect x="440" y="150" width="46" height="110"/>
+        <path d="M500 260v-120q22-50 44 0v120z"/><rect x="560" y="176" width="40" height="84"/>
+        <rect x="612" y="132" width="54" height="128"/><rect x="676" y="182" width="40" height="78"/>
+        <path d="M726 260v-150l18-18 18 18v150z"/>
+      </g>
+      <path d="M335 260 380 40 425 260" fill="none" stroke="#FF5A4E" stroke-width="1.6" opacity=".9"/>
+      <rect x="0" y="252" width="800" height="8" fill="url(#sky)"/>
+      <path d="M0 256h800" stroke="#FF5A4E" stroke-width="1" opacity=".5"/>
+    </svg>
+    <div class="title">
+      <h1><span>BG27</span> Property Wars</h1>
+      <p>Build three London developments and bank £20m before your rivals do.</p>
+    </div>
+  </div>
+
+  <form id="setupForm" class="setup" autocomplete="off">
+    <label class="field"><span>Your name</span><input id="fName" maxlength="14" value="You"></label>
+    <div class="field"><span>AI opponents</span>
+      <div class="seg" id="fOpps" role="radiogroup">
+        <button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3" class="on">3</button><button type="button" data-v="4">4</button>
+      </div>
+    </div>
+    <div class="field"><span>Difficulty</span>
+      <div class="seg" id="fLevel" role="radiogroup">
+        <button type="button" data-v="easy">Easy</button><button type="button" data-v="normal" class="on">Normal</button><button type="button" data-v="shark">Shark</button>
+      </div>
+    </div>
+    <div class="go">
+      <button type="submit" class="btn primary" id="btnNew">New game</button>
+      <button type="button" class="btn" id="btnDaily">Daily deal</button>
+      <button type="button" class="btn ghost hidden" id="btnContinue">Continue game</button>
+    </div>
+    <p class="stats" id="statsLine"></p>
+    <p class="links"><button type="button" class="link" id="btnRules0">How to play</button></p>
+  </form>
+</main>
+
+<!-- Game -->
+<div id="game" class="game hidden">
+  <header class="top">
+    <button class="brand" id="btnHome" aria-label="Menu"><b>BG27</b><span> Property Wars</span></button>
+    <div class="turn" id="turnInfo"></div>
+    <div class="tools">
+      <button class="icon" id="btnLog" aria-label="Game log" title="Game log"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
+      <button class="icon" id="btnSound" aria-label="Sound" title="Sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
+      <button class="icon" id="btnRules" aria-label="Rules" title="Rules"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4M12 17h.01"/></svg></button>
+    </div>
+  </header>
+
+  <section class="opps" id="opps"></section>
+
+  <section class="board">
+    <div class="mkt">
+      <div class="lbl"><span>Market</span><small id="mktNote">Buy with banked cash · uses a play</small></div>
+      <div class="market" id="market"></div>
+    </div>
+    <div class="piles">
+      <div class="pile" id="deckPile"><b id="deckN">0</b><small>Draw</small></div>
+      <div class="feed" id="feed" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="mine">
+    <div class="goals" id="goals"></div>
+    <div class="sets" id="mySets"></div>
+  </section>
+
+  <section class="handbar">
+    <div class="hhead">
+      <div class="plays" id="plays"></div>
+      <div class="hint" id="hint"></div>
+      <button class="btn primary" id="btnEnd">End turn</button>
+    </div>
+    <div class="hand" id="hand"></div>
+  </section>
+</div>
+
+<!-- Sheet (all dialogs) -->
+<div id="scrim" class="scrim hidden"></div>
+<div id="sheet" class="sheet hidden" role="dialog" aria-modal="true"></div>
+<div id="toast" class="toast"></div>
+
+<script src="js/cards.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
