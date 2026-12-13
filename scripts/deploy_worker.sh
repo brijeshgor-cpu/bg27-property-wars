@@ -24,6 +24,6 @@ PY
 API="https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/workers/scripts/bg27-property-wars"
 curl -fsS -X PUT "$API" -H "Authorization: Bearer ${CF_API_TOKEN:-}" \
   -F 'metadata={"main_module":"worker.js","compatibility_date":"2024-11-01"};type=application/json' \
-  -F "worker.js=@/tmp/bg27-worker.js;type=application/javascript+module" >/dev/null
+  -F "worker.js=@/tmp/bg27-worker.js;filename=worker.js;type=application/javascript+module" >/dev/null
 curl -fsS -X POST "$API/subdomain" -H "Authorization: Bearer ${CF_API_TOKEN:-}" -H 'content-type: application/json' -d '{"enabled":true}' >/dev/null
-echo "Deployed: https://bg27-property-wars.<your-subdomain>.workers.dev"
+echo "Deployed: https://bg27-property-wars.fc27-fpl.workers.dev"
