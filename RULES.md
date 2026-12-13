@@ -1,4 +1,4 @@
-# BG27 Property Wars: rules (v1)
+# BG27 Property Wars: rules (v1.1)
 
 ## Goal
 Be the first to have **3 completed developments in different groups** and **£20m banked** at the same time.
@@ -41,10 +41,10 @@ player goes first. On the opening turn of the game, the first player makes 2 pla
 | Royal Borough | Kensington, Chelsea, Knightsbridge | King's Road, Sloane Square | 3 | £3m / £5m / £8m | £4m | £5m |
 | Prime | Belgravia, St James's | Eaton Square, Mount Street | 2 | £4m / £8m | £4m | £5m |
 
-Upgrades on a completed development: Planning Approval +£3m rent, Penthouse +£4m (needs Approval first).
+Upgrades on a completed development: Planning Approval +£3m rent, Penthouse +£4m. Each development can hold one of each.
 
-## Deck (104 cards + 18 market streets)
-- **Cash (26 cards, £84m):** £1m ×6, £2m ×6, £3m ×5, £4m ×4, £5m ×3, £10m ×2.
+## Deck (102 cards + 18 market streets)
+- **Cash (24 cards, £64m):** £1m ×6, £2m ×6, £3m ×5, £4m ×4, £5m ×3.
 - **Properties (25):** the districts above.
 - **Wildcards (8):** SS/EE, NS/DL, DL/RS, RS/TC, WE/RB, RB/PR (each worth the higher group's card value), and Any group ×2
   (no cash value; can't complete a development on its own).
@@ -64,9 +64,9 @@ Upgrades on a completed development: Planning Approval +£3m rent, Penthouse +£
 | Rent Notice | 3 | £3m | One player pays rent for any one of your sets. |
 | Rent Review | 2 | £1m | Play with a rent card to double it. It doesn't use a play. |
 | Bridging Loan | 6 | £1m | Draw 2 cards. |
-| Market Crash | 2 | £2m | Market prices are £2m lower for the rest of your turn (minimum £1m). |
+| Market Crash | 2 | £2m | Replace all market listings with new ones; prices are £2m lower for the rest of your turn (minimum £1m). |
 | Planning Approval | 3 | £3m | +£3m rent on a completed development. |
-| Penthouse | 2 | £4m | +£4m rent on a development with Planning Approval. |
+| Penthouse | 2 | £4m | +£4m rent on any completed development without one. |
 
 ## Safety rule
 If nobody has won after 400 turns, the player with the most developments (then the most cash) wins. Simulations have

@@ -51,15 +51,15 @@
       text: "Play with a rent card to double the rent. It doesn't use a play." },
     loan:       { n: 6, v: 1, name: "Bridging Loan", short: "Draw 2 cards",
       text: "Draw 2 cards." },
-    crash:      { n: 2, v: 2, name: "Market Crash", short: "Market −£2m this turn",
-      text: "For the rest of your turn, market properties cost £2m less (minimum £1m)." },
+    crash:      { n: 2, v: 2, name: "Market Crash", short: "New listings, −£2m",
+      text: "Replace all market listings with new ones. For the rest of your turn, market properties cost £2m less (minimum £1m)." },
     approval:   { n: 3, v: 3, name: "Planning Approval", short: "+£3m rent on a development",
       text: "Add to one of your completed developments: its rent rises by £3m." },
-    penthouse:  { n: 2, v: 4, name: "Penthouse", short: "+£4m rent (needs Approval)",
-      text: "Add to a completed development that already has Planning Approval: its rent rises by £4m." },
+    penthouse:  { n: 2, v: 4, name: "Penthouse", short: "+£4m rent on a development",
+      text: "Add to any completed development without one: its rent rises by £4m. It can sit alongside Planning Approval." },
   };
 
-  const MONEY = [[1, 6], [2, 6], [3, 5], [4, 4], [5, 3], [10, 2]];
+  const MONEY = [[1, 6], [2, 6], [3, 5], [4, 4], [5, 3]];
   // Two-group wildcards: [groupA, groupB]; value is the higher group's value.
   const WILDS = [[0, 1], [2, 3], [3, 4], [4, 5], [6, 7], [7, 8]];
   const ANY_WILDS = 2;

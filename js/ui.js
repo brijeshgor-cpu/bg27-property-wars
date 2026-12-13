@@ -301,7 +301,7 @@
   function whyNot(act) {
     return { gazump: "No one has a property outside a completed development", swap: "You both need a property outside a completed development",
       compulsory: "No one has a completed development", rentOuter: "You need a property in one of these groups", rentInner: "You need a property in one of these groups",
-      rentOne: "You need a property first", approval: "You need a completed development", penthouse: "You need a development with Planning Approval" }[act] || "Not playable now";
+      rentOne: "You need a property first", approval: "You need a completed development", penthouse: "You need a completed development without a Penthouse" }[act] || "Not playable now";
   }
 
   function actionFlow(id) {
@@ -350,7 +350,7 @@
         return pick("Take which development?", "", o, (v) => play({ type: "action", card: id, target: v.t, sid: v.sid }));
       }
       case "approval": case "penthouse": {
-        const sets = meP().sets.filter((x) => E.isComplete(x) && (act === "approval" ? x.approval == null : x.approval != null && x.penthouse == null));
+        const sets = meP().sets.filter((x) => E.isComplete(x) && (act === "approval" ? x.approval == null : x.penthouse == null));
         return pick(`Add ${esc(c.name)} to…`, `Rent rises by £${act === "approval" ? BG.APPROVAL_RENT : BG.PENTHOUSE_RENT}m.`,
           sets.map((x) => ({ label: GROUPS[x.group].name, g: GROUPS[x.group].color, right: `£${E.rentOf(x)}m → £${E.rentOf(x) + (act === "approval" ? BG.APPROVAL_RENT : BG.PENTHOUSE_RENT)}m`, v: x.sid })),
           (sid) => play({ type: "action", card: id, sid }));
@@ -485,7 +485,7 @@
       <h3>The market</h3><ul><li>Three street properties are for sale. Buying costs the listed price from your bank and uses a play.</li><li>Sold listings are replaced at the end of the turn. Once a round, the oldest listing is swapped for a new one.</li></ul>
       <h3>Groups</h3><div class="scroll"><table><tr><th>Group</th><th>Cards</th><th>Rent</th><th>Market</th></tr>${rows}</table></div>
       <h3>Action cards</h3><p>Any action card can be banked for its value instead.</p><div class="scroll"><table>${acts}</table></div>
-      <h3>Deck</h3><p>${BG.DECK_IDS.length} cards: 26 cash (£84m), 25 properties, 8 wildcards and ${BG.DECK_IDS.length - 59} actions, plus 18 market streets.</p></div>
+      <h3>Deck</h3><p>${BG.DECK_IDS.length} cards: 24 cash (£64m), 25 properties, 8 wildcards and ${BG.CARDS.filter((c) => c.kind === "action").length} actions, plus 18 market streets.</p></div>
       <div class="acts"><button class="btn" data-x>Close</button></div>`;
   }
   function showRules() { openSheet(rulesHTML(), (sh) => sh.querySelector("[data-x]").addEventListener("click", () => closeSheet())); }

@@ -197,8 +197,8 @@
       case "compulsory": return opps.some((o) => o.sets.some(E.isComplete));
       case "rentOuter": case "rentInner": case "rentOne": return E.rentGroups(s, pid, act).length > 0;
       case "approval": return p.sets.some((x) => E.isComplete(x) && x.approval == null);
-      case "penthouse": return p.sets.some((x) => E.isComplete(x) && x.approval != null && x.penthouse == null);
-      case "crash": return s.market.length > 0;
+      case "penthouse": return p.sets.some((x) => E.isComplete(x) && x.penthouse == null);
+      case "crash": return s.market.length > 0 || s.marketDeck.length > 0;
       default: return true;
     }
   };
@@ -284,13 +284,16 @@
         return done(s);
       case "crash":
         finishCard(s, p, m.card); s.plays++; s.discount = 2;
-        log(s, p.name + " played Market Crash: market prices are £2m lower this turn.", pid);
+        // all current listings go to the bottom of the market deck and new ones are revealed
+        s.marketDeck.push(...s.market.splice(0));
+        while (s.market.length < BG.MARKET_SIZE && s.marketDeck.length) s.market.push(s.marketDeck.shift());
+        log(s, p.name + " played Market Crash: new listings, £2m off this turn.", pid);
         return done(s);
       case "approval": case "penthouse": {
         const set = p.sets.find((x) => x.sid === m.sid);
         if (!set || !E.isComplete(set)) return err("Pick a completed development");
         if (act === "approval" && set.approval != null) return err("Already approved");
-        if (act === "penthouse" && (set.approval == null || set.penthouse != null)) return err("Needs Planning Approval first");
+        if (act === "penthouse" && set.penthouse != null) return err("Already has a Penthouse");
         takeFromHand(p, m.card); set[act] = m.card; s.plays++;
         log(s, p.name + " added " + c.name + " to " + GROUPS[set.group].name + " (rent £" + E.rentOf(set) + "m).", pid);
         return done(s);

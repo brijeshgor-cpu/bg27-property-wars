@@ -9,10 +9,13 @@
   const LEVELS = {
     easy:   { lam: 0.1, mu: 0, noise: 0.55, aware: false, wilds: false, depth: 1 },
     normal: { lam: 0.5,  mu: 0.05, noise: 0.06, aware: true, wilds: true, depth: 1 },
-    shark:  { lam: 0.8,  mu: 0.15, noise: 0, aware: true, wilds: true, depth: 2 },
+    shark:  { lam: 0.8,  mu: 0.15, noise: 0, aware: true, wilds: true, depth: 2, width: 10, threat: 1,
+              w: { dev: 70, cash: 20, mix: 30, inc: 0.6, part: 0.8 } },
   };
+  const W0 = { dev: 40, cash: 32, mix: 30, inc: 0.9, part: 0.8 };
   AI.LEVELS = LEVELS;
   AI.rand = Math.random;
+  let movedKey = null, moved = new Set();
 
   // ---------- evaluation ----------
   function evalP(s, p, withHand) {
@@ -32,9 +35,10 @@
     const complete = fr.filter((f) => f === 1).length;
     const partial = fr.filter((f) => f < 1).sort((a, b) => b - a);
     const need = Math.max(0, BG.WIN_SETS - complete);
-    const devProg = Math.min(complete, 3) + partial.slice(0, need).reduce((t, f) => t + f * f * 0.8, 0);
+    const devProg = Math.min(complete, 3) + partial.slice(0, need).reduce((t, f) => t + f * f * ((LEVELS[p.level] || LEVELS.normal).w || W0).part, 0);
     const devF = devProg / 3, cashF = Math.min(bank, BG.WIN_CASH) / BG.WIN_CASH;
-    let sc = 40 * devF + 32 * cashF + 30 * devF * cashF + 0.9 * income + Math.max(0, complete - 3) * 4 + 0.05 * Math.max(0, bank - 20);
+    const W = (LEVELS[p.level] || LEVELS.normal).w || W0;
+    let sc = W.dev * devF + W.cash * cashF + W.mix * devF * cashF + W.inc * income + Math.max(0, complete - 3) * 4 + 0.05 * Math.max(0, bank - 20);
     if (complete >= 3) sc += 15 * cashF;
     if (bank >= BG.WIN_CASH) sc += 15 * devF;
     if (withHand) sc += p.hand.reduce((t, id) => t + handVal(s, p, id), 0);
@@ -56,7 +60,12 @@
     const L = LEVELS[s.players[pid].level] || LEVELS.normal;
     const me = evalP(s, s.players[pid], true);
     if (me >= 10000) return 1e6;
-    const opp = s.players.filter((o) => o.id !== pid).map((o) => evalP(s, o, false));
+    // Shark weighs a rival close to winning much more heavily (attack the leader, deny the last piece).
+    const opp = s.players.filter((o) => o.id !== pid).map((o) => {
+      let v = evalP(s, o, false);
+      if (L.threat) { const d = E.devCount(o), cash = Math.min(E.bankTotal(o), BG.WIN_CASH) / BG.WIN_CASH; v += L.threat * (d >= 2 ? 12 * cash + (d >= 3 ? 18 : 0) : 0); }
+      return v;
+    });
     if (opp.some((v) => v >= 10000)) return -1e6;
     const mx = Math.max(...opp), mean = opp.reduce((a, b) => a + b, 0) / opp.length;
     return me - L.lam * mx - L.mu * mean;
@@ -131,7 +140,7 @@
         switch (c.act) {
           case "loan": case "crash": case "service": out.push({ type: "action", card: id }); break;
           case "approval": case "penthouse":
-            p.sets.filter((x) => E.isComplete(x) && (c.act === "approval" ? x.approval == null : x.approval != null && x.penthouse == null))
+            p.sets.filter((x) => E.isComplete(x) && (c.act === "approval" ? x.approval == null : x.penthouse == null))
               .forEach((x) => out.push({ type: "action", card: id, sid: x.sid }));
             break;
           case "debt": case "tax": opps.forEach((t) => out.push({ type: "action", card: id, target: t })); break;
@@ -184,7 +193,18 @@
     if (!r.ok) return -Infinity;
     settle(c);
     let v = evalFor(c, pid);
-    if (m.type === "action" && C(m.card).act === "crash" && c.plays < BG.PLAYS) {
+    if (m.type === "action" && C(m.card).act === "crash") {
+      // New listings come from the hidden market deck: value the discount on today's listings, not the unseen ones.
+      const c0 = simClone(s); c0.discount = 2; c0.plays++;
+      const p0 = c0.players[pid]; p0.hand.splice(p0.hand.indexOf(m.card), 1);
+      let bestBuy = evalFor(c0, pid);
+      if (c0.plays < BG.PLAYS) c0.market.forEach((_, idx) => {
+        if (E.bankTotal(p0) < E.marketPrice(c0, idx)) return;
+        const c2 = simClone(c0); if (E.apply(c2, pid, { type: "buy", idx }).ok) bestBuy = Math.max(bestBuy, evalFor(c2, pid));
+      });
+      return bestBuy - 0.3;
+    }
+    if (false) {
       let bestBuy = v;
       c.market.forEach((_, idx) => {
         if (E.bankTotal(c.players[pid]) < E.marketPrice(c, idx)) return;
@@ -211,11 +231,14 @@
     let endV = base;
     const extra = p.hand.length - BG.HAND_LIMIT;
     if (extra > 0) endV -= p.hand.map((id) => handVal(s, p, id)).sort((a, b) => a - b).slice(0, extra).reduce((a, b) => a + b, 0);
-    const scored = candidates(s, pid).map((m) => ({ m, v: valueOf(s, pid, m, base) - (m.type === "moveWild" ? 0.5 : 0) }))
+    // Free wildcard moves: each wildcard at most once per turn, so the AI can't shuffle one back and forth forever.
+    const key = s.seed + ":" + s.turnCount;
+    if (movedKey !== key) { movedKey = key; moved = new Set(); }
+    const scored = candidates(s, pid).filter((m) => m.type !== "moveWild" || !moved.has(m.card)).map((m) => ({ m, v: valueOf(s, pid, m, base) - (m.type === "moveWild" ? 0.5 : 0) }))
       .filter((x) => x.v > -Infinity).sort((a, b) => b.v - a.v);
     if (!scored.length) return { type: "end" };
     if (L.depth > 1 && s.plays < BG.PLAYS - 1) {
-      scored.slice(0, 6).forEach((x) => {
+      scored.slice(0, L.width || 6).forEach((x) => {
         if (x.m.type === "action" && C(x.m.card).act === "loan") return;
         const c = simClone(s);
         if (!E.apply(c, pid, x.m).ok) return;
@@ -232,6 +255,7 @@
     let pick = scored[0];
     if (L.noise && AI.rand() < L.noise) pick = scored[Math.floor(AI.rand() * Math.min(4, scored.length))];
     if (pick.v <= endV + 0.01) return { type: "end" };
+    if (pick.m.type === "moveWild") moved.add(pick.m.card);
     return pick.m;
   };
 

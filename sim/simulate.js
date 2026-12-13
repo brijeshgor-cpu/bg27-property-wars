@@ -2,6 +2,7 @@
 require("../js/cards.js"); require("../js/engine.js"); require("../js/ai.js");
 const BG = globalThis.BG, E = BG.E, AI = BG.AI;
 if (process.env.CASH) BG.WIN_CASH = +process.env.CASH;
+if (process.env.SHARK) Object.assign(AI.LEVELS.shark, JSON.parse(process.env.SHARK));
 const N = +process.argv[2] || 200, NP = +process.argv[3] || 4;
 const levels = (process.argv[4] || "normal").split(",");
 let r = 12345; AI.rand = () => ((r = (r * 1103515245 + 12345) >>> 0) / 4294967296);
@@ -26,6 +27,7 @@ const t0 = Date.now();
 const res = { wins: Array(NP).fill(0), turns: [], rounds: [], timeouts: 0, winCash: [], winDev: [], bought: 0, rent: 0, acts: {}, bk: {}, blocked: 0, cashLast: 0, devLast: 0 };
 for (let g = 0; g < N; g++) {
   const s = play(1000 + g);
+  if (s.winner == null) { res.stuck = (res.stuck || 0) + 1; continue; }
   res.wins[s.winner]++; res.turns.push(s.turnCount); res.rounds.push(s.round);
   if (s.timeout) res.timeouts++;
   const w = s.players[s.winner]; res.winCash.push(E.bankTotal(w)); res.winDev.push(E.devCount(w));
@@ -34,7 +36,7 @@ for (let g = 0; g < N; g++) {
 const q = (a, p) => { const b = a.slice().sort((x, y) => x - y); return b[Math.floor(p * (b.length - 1))]; };
 console.log(`${N} games, ${NP} players, levels ${levels.join("/")}, ${((Date.now() - t0) / N).toFixed(0)} ms/game`);
 console.log("wins by seat:", res.wins.map((w) => (100 * w / N).toFixed(1) + "%").join("  "));
-console.log("rounds  p10/median/p90:", q(res.rounds, .1), q(res.rounds, .5), q(res.rounds, .9), " timeouts:", res.timeouts);
+console.log("rounds  p10/median/p90:", q(res.rounds, .1), q(res.rounds, .5), q(res.rounds, .9), " timeouts:", res.timeouts, " stuck:", res.stuck || 0);
 console.log("winner bank median:", q(res.winCash, .5), " market buys/game:", (res.bought / N).toFixed(1), " paid/game: £" + (res.rent / N).toFixed(0) + "m");
 console.log("per game played/banked:", Object.keys(BG.ACTIONS).map((k) => k + " " + ((res.acts[k]||0)/N).toFixed(1) + "/" + ((res.bk[k]||0)/N).toFixed(1)).join(", "), " blocks:", (res.blocked/N).toFixed(1));
 console.log("winner's last condition met: cash " + (100*res.cashLast/N).toFixed(0) + "%, developments " + (100*res.devLast/N).toFixed(0) + "%");
