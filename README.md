@@ -9,6 +9,7 @@ with its own deck, rules and look. Win by owning **3 completed developments** an
 
 ## Hosting
 It's a static site with no build step and no backend.
+- **Live:** https://bg27-property-wars.fc27-fpl.workers.dev (a Cloudflare Worker serving these files; redeploy with `scripts/deploy_worker.sh`).
 - **Cloudflare Pages:** connect this repo, with no build command and `/` as the output directory. Works with a private repo.
 - **GitHub Pages:** Settings → Pages → deploy from `main` / root. A private repo needs a paid GitHub plan for Pages.
 
