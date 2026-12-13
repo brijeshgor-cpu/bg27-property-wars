@@ -522,7 +522,7 @@
   function showStart() {
     $("#game").classList.add("hidden"); $("#start").classList.remove("hidden");
     const saved = store.get("save", null);
-    $("#btnContinue").classList.toggle("hidden", !(saved && saved.v === 1 && saved.winner == null));
+    $("#btnContinue").classList.toggle("hidden", !(saved && saved.v === 2 && saved.winner == null));
     const st = store.get("stats", null);
     $("#statsLine").textContent = st && st.played ? `${st.won} wins from ${st.played} games${st.best ? ` · fastest win: round ${st.best}` : ""}${st.bestStreak > 1 ? ` · best streak ${st.bestStreak}` : ""}` : "";
   }
@@ -550,7 +550,7 @@
   $("#btnDaily").addEventListener("click", () => startGame(readSetup(), true));
   $("#btnContinue").addEventListener("click", () => {
     const saved = store.get("save", null);
-    if (!saved) return;
+    if (!saved || saved.v !== 2) return;
     S = saved; S.events = []; winShown = false; seenHand = new Set(); lastTurnShown = S.turnCount;
     lastOpts = { opps: S.players.length - 1, level: S.players[1].level, name: S.players[0].name };
     enterGame();

@@ -53,7 +53,7 @@
   // ---------- game setup ----------
   E.newGame = function (opts) {
     const s = {
-      v: 1, seed: opts.seed >>> 0, rng: opts.seed >>> 0,
+      v: 2, seed: opts.seed >>> 0, rng: opts.seed >>> 0,
       players: opts.players.map((p, i) => ({ id: i, name: p.name, ai: !!p.ai, level: p.level || "normal", hand: [], bank: [], sets: [] })),
       deck: BG.DECK_IDS.slice(), discard: [], marketDeck: BG.MARKET_IDS.slice(), market: [],
       turn: 0, plays: 0, phase: "play", action: null, prompt: null, winner: null, timeout: false,
