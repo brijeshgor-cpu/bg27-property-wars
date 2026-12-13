@@ -16,7 +16,7 @@ It's a static site with no build step and no backend.
 ## Code
 | File | What it does |
 |---|---|
-| `js/cards.js` | Groups, rents, prices, action cards and the deck list |
+| `js/cards.js` | Groups, rents, action cards and the deck list |
 | `js/engine.js` | Rules engine: pure state and moves, seeded RNG, no DOM |
 | `js/ai.js` | AI opponents (Easy, Normal, Shark): one- or two-play look-ahead on cloned states, using only public information and card counting |
 | `js/ui.js` | Interface, game loop, saves, stats and sound |

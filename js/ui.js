@@ -44,13 +44,10 @@
     compulsory: '<path d="M4 20h16M6 20V9l6-4 6 4v11"/><path d="M10 20v-5h4v5"/><path d="M3 4l3 3"/>',
     debt: '<circle cx="12" cy="12" r="8"/><path d="M14.5 9a2.5 2.5 0 0 0-5 0c0 3 0 4-1.5 6h7M9 12.5h4"/>',
     service: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c.8-3 2.6-4.5 5-4.5s4.2 1.5 5 4.5M11 19c.8-3 2.6-4.5 5-4.5s4.2 1.5 5 4.5"/>',
-    tax: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
-    rentOuter: '<path d="M4 11l8-6 8 6v9H4z"/><path d="M10 20v-5h4v5"/>',
-    rentInner: '<path d="M7 21V5l5-2 5 2v16M4 21h16"/><path d="M10 8h4M10 12h4M10 16h4"/>',
+    rentAll: '<path d="M4 11l8-6 8 6v9H4z"/><path d="M10 20v-5h4v5"/>',
     rentOne: '<path d="M4 11l8-6 8 6v9H4z"/><circle cx="12" cy="14" r="2"/>',
     review: '<path d="M5 7l5 10M10 7L5 17M14 9a2.5 2.5 0 1 1 4.5 1.5L14 17h5"/>',
     loan: '<rect x="4" y="7" width="11" height="14" rx="2"/><path d="M9 3h9a2 2 0 0 1 2 2v12M17 10v6M14 13h6"/>',
-    crash: '<path d="M3 6l6 6 4-4 8 8"/><path d="M21 11v5h-5"/>',
     approval: '<circle cx="12" cy="10" r="6"/><path d="M9.5 10l2 2 3.5-3.5M8 15l-2 6 6-2 6 2-2-6"/>',
     penthouse: '<path d="M8 21V9l4-5 4 5v12M5 21h14M11 12h2M11 16h2"/>',
   };
@@ -69,7 +66,7 @@
       if (c.kind === "prop") {
         const g = GROUPS[c.group];
         band = `<div class="band" style="--g:${g.color}"><span>${g.code}</span><span class="val">£${c.value}m</span></div>`;
-        gname = g.name + (c.street ? " · street" : "");
+        gname = g.name;
         rents = `<div class="rents">${g.rents.map((r, i) => `<span>${i + 1}${i + 1 === g.size ? " ✓" : ""}<b>£${r}m</b></span>`).join("")}</div>`;
       } else if (c.any) {
         band = `<div class="band any"><span>ANY</span><span class="val">£0m</span></div>`;
@@ -81,12 +78,14 @@
         gname = "Wildcard";
         rents = `<div class="rents"><span>${a.name}</span><span>${b.name}</span></div>`;
       }
-      const price = o.price != null ? `<div class="price ${o.cant ? "no" : ""}">${o.was ? `<s>£${o.was}m</s>` : ""}£${o.price}m</div>` : "";
-      return `<${tag} class="${cls.join(" ")}" ${attr} aria-label="${esc(c.name)}">${band}<div class="cn">${esc(c.name)}</div><div class="cg">${gname}</div>${rents}${price}</${tag}>`;
+      return `<${tag} class="${cls.join(" ")}" ${attr} aria-label="${esc(c.name)}">${band}<div class="cn">${esc(c.name)}</div><div class="cg">${gname}</div>${rents}</${tag}>`;
     }
     const a = ACTIONS[c.act];
-    return `<${tag} class="${cls.join(" ")} action k-${c.act}" ${attr} aria-label="${esc(c.name)}"><div class="band"><span>Action</span><span class="val">£${c.value}m</span></div>` +
-      `<div class="glyph"><svg viewBox="0 0 24 24">${GLYPH[c.act] || ""}</svg></div><div class="cn">${esc(c.name)}</div><div class="cs">${esc(a.short)}</div></${tag}>`;
+    const two = a.rent === "all" ? [GROUPS[a.band[0]], GROUPS[a.band[1]]] : null;
+    const aband = two ? `<div class="band wild" style="--g:${two[0].color};--g2:${two[1].color}"><span>${two[0].code}</span><span class="val">£${c.value}m</span><span>${two[1].code}</span></div>`
+      : `<div class="band"><span>Action</span><span class="val">£${c.value}m</span></div>`;
+    return `<${tag} class="${cls.join(" ")} action k-${c.act}${a.rent ? " k-rent" : ""}" ${attr} aria-label="${esc(c.name)}">${aband}` +
+      `<div class="glyph"><svg viewBox="0 0 24 24">${GLYPH[c.act] || (a.rent === "all" ? GLYPH.rentAll : "")}</svg></div><div class="cn">${esc(c.name)}</div><div class="cs">${esc(a.short)}</div></${tag}>`;
   }
 
   // ---------- rendering ----------
@@ -114,21 +113,13 @@
         <div class="pills">${setPills(p)}</div>${recentHTML(p.id)}</button>`;
     }).join("");
 
-    // market
-    const canBuy = E.canAct(S, ME);
-    const bank = E.bankTotal(S.players[ME]), cash = E.cashTotal(S.players[ME]);
-    $("#market").innerHTML = S.market.map((id, i) => {
-      const price = E.marketPrice(S, i), full = GROUPS[C(id).group].price;
-      return cardHTML(id, { mk: true, price, was: price < full ? full : null, cant: !canBuy || bank < price, attr: ` data-mk="${i}"` });
-    }).join("") || `<div class="empty">The market is sold out.</div>`;
-    $("#mktNote").textContent = S.discount ? "Market Crash: £2m off this turn" : `Buy with banked cash · uses a play · ${S.deck.length} in draw pile`;
     $("#deckN").textContent = S.deck.length;
 
     // feed
     $("#feed").innerHTML = S.log.slice(-5).map((l) => `<div><i style="color:${l.p >= 0 ? pcol(l.p) : "inherit"}">•</i> ${esc(l.t)}</div>`).join("");
 
     // goals
-    const me = S.players[ME], dev = E.devCount(me);
+    const me = S.players[ME], dev = E.devCount(me), bank = E.bankTotal(me), cash = E.cashTotal(me);
     $("#goals").innerHTML = `
       <button class="goal" id="gDev"><div class="gt"><span>Developments</span><b>${dev}<small style="color:var(--dim);font-size:13px">/3</small></b></div>
         <div class="dots">${[0, 1, 2].map((i) => `<i class="${i < dev ? "on" : ""}"></i>`).join("")}</div></button>
@@ -137,7 +128,7 @@
 
     // my sets
     $("#mySets").innerHTML = me.sets.length ? me.sets.map((set) => setTile(set)).join("") :
-      `<div class="empty">No properties yet. Place property cards from your hand, or buy from the market.</div>`;
+      `<div class="empty">No properties yet. Place property cards from your hand.</div>`;
 
     // plays + hint + end
     const used = mine ? S.plays : 0;
@@ -173,8 +164,8 @@
     if (S.turn !== ME) return `${S.players[S.turn].name} is thinking…`;
     if (S.prompt || S.action) return "Resolving…";
     if (S.plays >= BG.PLAYS) return S.players[ME].hand.length > BG.HAND_LIMIT ? "No plays left. You'll discard down to 7." : "No plays left. End your turn.";
-    if (S.round === 1 && S.plays === 0 && store.get("games", 0) < 2) return "Tap a card to bank it, place it or play it. Tap a market card to buy.";
-    return "Tap a card to play it, or buy from the market.";
+    if (S.round === 1 && S.plays === 0 && store.get("games", 0) < 2) return "Tap a card to bank it, place it or play it.";
+    return "Tap a card to play it.";
   }
 
   // ---------- toasts & events ----------
@@ -217,7 +208,7 @@
       else if (e.type === "blocked") beep("block");
       else if (e.type === "turn" && e.p === ME && lastTurnShown !== S.turnCount) { lastTurnShown = S.turnCount; beep("turn"); }
       else if (e.type === "win") beep("win");
-      else if (["bank", "place", "buy", "action"].includes(e.type)) beep("play");
+      else if (["bank", "place", "action"].includes(e.type)) beep("play");
       if (e.type === "turn") { S.recent = S.recent || {}; if (e.p !== ME) S.recent[e.p] = []; }
       if (e.type === "play" && e.p !== ME) {
         S.recent = S.recent || {}; (S.recent[e.p] = S.recent[e.p] || []).push({ card: e.card, verb: e.verb, detail: e.detail, targets: e.targets });
@@ -322,7 +313,7 @@
     const hl = $("#sheet [data-help]"); if (hl) hl.addEventListener("click", () => showHelp("cards"));
   }
   function cardText(c) {
-    if (c.kind === "money") return `<p class="sub">Bank it to build towards £20m. Banked cards also pay debts and market purchases.</p>`;
+    if (c.kind === "money") return `<p class="sub">Bank it to build towards £20m. Banked cards also pay your debts.</p>`;
     if (c.kind === "prop") return `<p class="sub">${GROUPS[c.group].name}: ${GROUPS[c.group].size} cards complete it. Properties can't be banked.</p>`;
     if (c.kind === "wild") return `<p class="sub">${c.any ? "Counts as any group. It has no cash value and can't complete a development on its own." : "Counts as either group. You can move it between them on your turn."}</p>`;
     return `<p class="sub">${esc(ACTIONS[c.act].text)}</p>`;
@@ -336,8 +327,7 @@
   }
   function whyNot(act) {
     return { gazump: "No one has a property outside a completed development", swap: "You both need a property outside a completed development",
-      compulsory: "No one has a completed development", rentOuter: "You need a property in one of these groups", rentInner: "You need a property in one of these groups",
-      rentOne: "You need a property first", approval: "You need a completed development", penthouse: "You need a completed development without a Penthouse" }[act] || "Not playable now";
+      compulsory: "No one has a completed development", rentOne: "You need a property first", approval: "You need a completed development", penthouse: "You need a completed development with Planning Approval and no Penthouse" }[act] || (ACTIONS[act] && ACTIONS[act].rent === "all" ? "You need a property in one of these groups" : "Not playable now");
   }
 
   function actionFlow(id) {
@@ -346,18 +336,18 @@
     const oppOpt = (p, v, right) => ({ label: esc(p.name), small: `£${E.cashTotal(p)}m cash · £${E.bankTotal(p)}m bank · ${E.devCount(p)}/3 developments`, g: pcol(p.id), right, v });
     const review = meP().hand.find((x) => C(x).act === "review");
     const withReview = (m, amount) => {
-      if (review == null) return play(m);
-      pick("Double it?", `You have a Rent Review. It doesn't use a play.`, [
-        { label: `Double: £${amount * 2}m`, small: "Uses your Rent Review", v: () => play({ ...m, review }) },
+      if (review == null || S.plays + 2 > BG.PLAYS) return play(m);
+      pick("Double it?", `You have a Rent Review. Playing it uses one more play.`, [
+        { label: `Double: £${amount * 2}m`, small: "Uses your Rent Review and 2 plays", v: () => play({ ...m, review }) },
         { label: `Collect £${amount}m`, small: "Keep the Rent Review", v: () => play(m) },
       ], (f) => f());
     };
     switch (act) {
-      case "loan": case "crash": case "service": return play({ type: "action", card: id });
-      case "debt": case "tax":
-        return pick(`${esc(c.name)}: choose a player`, act === "tax" ? "They pay £3m from their bank only." : "They pay you £5m.",
+      case "loan": case "service": return play({ type: "action", card: id });
+      case "debt":
+        return pick(`${esc(c.name)}: choose a player`, "They pay you £5m.",
           opps.map((p) => oppOpt(p, p.id)), (t) => play({ type: "action", card: id, target: t }));
-      case "rentOuter": case "rentInner": {
+      case "rentA": case "rentB": case "rentC": case "rentD": case "rentE": {
         const rg = E.rentGroups(S, ME, act);
         return pick("Collect rent for…", "Every other player pays you.", rg.map((r) => ({ label: GROUPS[r.group].name, g: GROUPS[r.group].color, right: `£${r.rent}m each`, v: r })),
           (r) => withReview({ type: "action", card: id, group: r.group }, r.rent));
@@ -386,25 +376,12 @@
         return pick("Take which development?", "", o, (v) => play({ type: "action", card: id, target: v.t, sid: v.sid }));
       }
       case "approval": case "penthouse": {
-        const sets = meP().sets.filter((x) => E.isComplete(x) && (act === "approval" ? x.approval == null : x.penthouse == null));
+        const sets = meP().sets.filter((x) => E.isComplete(x) && (act === "approval" ? x.approval == null : x.approval != null && x.penthouse == null));
         return pick(`Add ${esc(c.name)} to…`, `Rent rises by £${act === "approval" ? BG.APPROVAL_RENT : BG.PENTHOUSE_RENT}m.`,
           sets.map((x) => ({ label: GROUPS[x.group].name, g: GROUPS[x.group].color, right: `£${E.rentOf(x)}m → £${E.rentOf(x) + (act === "approval" ? BG.APPROVAL_RENT : BG.PENTHOUSE_RENT)}m`, v: x.sid })),
           (sid) => play({ type: "action", card: id, sid }));
       }
     }
-  }
-
-  function marketFlow(idx) {
-    const id = S.market[idx], c = C(id), g = GROUPS[c.group], price = E.marketPrice(S, idx), bank = E.bankTotal(meP());
-    const can = E.canAct(S, ME), afford = bank >= price;
-    const change = afford ? E.pickBank(meP().bank, price).reduce((t, x) => t + C(x).value, 0) - price : 0;
-    openSheet(`<h2>${esc(c.name)}</h2><p class="sub">${g.name} · ${groupStatus(c.group)}</p>
-      <div class="row">${cardHTML(id, { div: true })}<div><p class="sub">Paid from your bank (£${bank}m). No change is given${change > 0 ? `: you'd overpay £${change}m` : ""}.<br>Buying uses one of your plays.</p></div></div>
-      <div class="acts"><button class="btn ghost" data-x>Cancel</button><button class="btn primary" data-buy ${can && afford ? "" : "disabled"}>${!can ? (S.turn === ME ? "No plays left" : "Not your turn") : afford ? `Buy for £${price}m` : `Need £${price}m banked`}</button></div>`,
-    (sh) => {
-      sh.querySelector("[data-x]").addEventListener("click", () => closeSheet());
-      sh.querySelector("[data-buy]").addEventListener("click", () => play({ type: "buy", idx }));
-    });
   }
 
   function setFlow(sid, owner) {
@@ -439,7 +416,7 @@
 
   function bankFlow() {
     const p = meP();
-    openSheet(`<h2>Cash £${E.cashTotal(p)}m · bank £${E.bankTotal(p)}m</h2><p class="sub">Only cash cards count towards the £20m goal. Banked action cards still pay debts and market purchases, and when amounts tie they're paid out before your cash.</p>
+    openSheet(`<h2>Cash £${E.cashTotal(p)}m · bank £${E.bankTotal(p)}m</h2><p class="sub">Only cash cards count towards the £20m goal. Banked action cards still pay debts, and when amounts tie they're paid out before your cash.</p>
       <div class="grid">${p.bank.length ? p.bank.map((id) => cardHTML(id, { div: true, sm: true })).join("") : `<div class="empty">Nothing banked yet.</div>`}</div>
       <div class="acts"><button class="btn" data-x>Close</button></div>`, (sh) => sh.querySelector("[data-x]").addEventListener("click", () => closeSheet()));
   }
@@ -517,9 +494,9 @@
   const CAT = [
     ["Defence", ["objection"]],
     ["Take property", ["gazump", "swap", "compulsory"]],
-    ["Collect money", ["rentOuter", "rentInner", "rentOne", "review", "debt", "service", "tax"]],
+    ["Collect money", ["rentA", "rentB", "rentC", "rentD", "rentE", "rentOne", "review", "debt", "service"]],
     ["Build", ["approval", "penthouse"]],
-    ["Draw and market", ["loan", "crash"]],
+    ["Draw cards", ["loan"]],
   ];
   const TIP = {
     objection: "Hold it rather than banking it, and save it for a Compulsory Purchase or a big rent. If they answer with their own Objection, the action goes ahead.",
@@ -528,17 +505,18 @@
     compulsory: "The biggest swing in the game: one card moves a whole development, upgrades included. Check who might still hold an Objection.",
     debt: "Aim at whoever has the most cash: debts come out of the bank first.",
     service: "Best when everyone has something in the bank.",
-    tax: "Only takes from the bank, never property, so it's a direct hit on a rival's £20m.",
-    rentOuter: "Charge for your highest-rent set in the band. Add a Rent Review to double it.",
-    rentInner: "The Inner groups have the biggest rents. Add a Rent Review to double it.",
+    rentA: "Southside is the quickest set to finish; Prime has the biggest rents. Add a Rent Review to double it.",
+    rentB: "Cheap groups, but it charges every player. Add a Rent Review to double it.",
+    rentC: "Docklands and Riverside rents climb fast once complete. Add a Rent Review to double it.",
+    rentD: "Tech City and West End reach £6m–£7m when complete. Add a Rent Review to double it.",
+    rentE: "Royal Borough reaches £8m when complete. Add a Rent Review to double it.",
     rentOne: "Works with any of your sets. Choose the player with the most cash.",
     review: "Doesn't use a play. Pair it with rent on a completed or upgraded development.",
     loan: "Play it early in your turn so you have more cards to choose from.",
-    crash: "Saves £2m on a purchase and refreshes the listings. Buy in the same turn.",
     approval: "+£3m rent on a completed development. If the set is broken up, the card goes back to the owner's bank.",
     penthouse: "+£4m rent on a completed development. Stacks with Planning Approval for +£7m.",
   };
-  const BLOCKABLE = new Set(["gazump", "swap", "compulsory", "debt", "service", "tax", "rentOuter", "rentInner", "rentOne"]);
+  const BLOCKABLE = new Set(["gazump", "swap", "compulsory", "debt", "service", "rentA", "rentB", "rentC", "rentD", "rentE", "rentOne"]);
   const firstCard = (f) => CARDS.find(f).id;
   function glossRow(id, name, badges, what, tip, key) {
     return `<div class="gl" data-k="${esc((key || name + " " + what + " " + (tip || "")).toLowerCase())}">${cardHTML(id, { div: true, sm: true })}
@@ -547,37 +525,35 @@
   }
   function helpCards() {
     const basics = [
-      glossRow(firstCard((c) => c.kind === "money" && c.value === 5), "Cash", [["24 cards"], ["£1m–£5m"]], "Bank it. Cash cards are the only cards that count towards your £20m goal. Banked cards pay your debts and market purchases.", "Bank cash early: debts come out of your bank first, so a bigger bank also protects your properties."),
+      glossRow(firstCard((c) => c.kind === "money" && c.value === 5), "Cash", [["24 cards"], ["£1m–£5m"]], "Bank it. Cash cards are the only cards that count towards your £20m goal. Banked cards pay your debts.", "Bank cash early: debts come out of your bank first, so a bigger bank also protects your properties."),
       glossRow(firstCard((c) => c.kind === "prop" && c.group === 6), "Property", [["25 cards"], ["9 groups"]], "Place it in front of you to build a development. A group's card count completes it. Properties can't be banked; their value is used only when you pay in property.", "Collect the groups you can finish soonest. Two-card groups (Southside, Prime) complete fastest."),
       glossRow(firstCard((c) => c.kind === "wild" && !c.any), "Wildcard", [["6 cards"]], "Counts as either of its two groups. You can move it between them on your turn for free.", "Keep it flexible: move it to whichever set it completes."),
       glossRow(firstCard((c) => c.any), "Any group wildcard", [["2 cards"], ["£0m"]], "Counts as any group, but has no cash value and can't complete a development on its own.", "Use it to finish a set you're one card short of."),
-      glossRow(firstCard((c) => c.street), "Market street", [["18 cards"], ["Market only"]], "Three are listed in the market. Buy one with your bank (no change given); it uses a play and goes straight into your developments.", "Buying spends cash you need for the £20m, so buy the card that completes a set."),
     ].join("");
     const acts = CAT.map(([cat, keys]) => `<div class="sect">${cat}</div>` + keys.map((k) => {
       const a = ACTIONS[k];
       const badges = [["×" + a.n], ["Bank £" + a.v + "m"]];
       if (BLOCKABLE.has(k)) badges.push(["Can be blocked", "blk"]);
-      if (k === "review") badges.push(["No play used", "ok"]);
+      if (k === "review") badges.push(["Uses a play"]);
       return glossRow(firstCard((c) => c.act === k), a.name, badges, a.text, TIP[k], [a.name, a.short, a.text, TIP[k], cat, ...badges.map((b) => b[0])].join(" "));
     }).join("")).join("");
     return `<input class="gl-q" id="glq" type="search" placeholder="Search cards" aria-label="Search cards">
       <div id="glList"><div class="sect">Basics</div>${basics}${acts}<p class="empty hidden" id="glNone">No cards match.</p></div>
-      <p class="note">Every action card can be banked for its value instead of played. Banked action cards pay debts and buy from the market but don't count towards the £20m.</p>`;
+      <p class="note">Every action card can be banked for its value instead of played. Banked action cards pay debts but don't count towards the £20m.</p>`;
   }
   function helpBasics() {
     return `<p class="sub">Be the first to own <b>3 completed developments</b> in different groups <b>and</b> have <b>£20m in cash cards</b> in your bank at the same time.</p>
-      <h3>Your turn</h3><ul><li>Draw 2 cards (5 if your hand is empty).</li><li>Make up to 3 plays: bank a card, place a property, play an action, or buy from the market.</li><li>Moving a wildcard between its groups is free.</li><li>End your turn with 7 cards or fewer. The first player makes only 2 plays on the game's opening turn.</li></ul>
+      <h3>Your turn</h3><ul><li>Draw 2 cards (5 if your hand is empty).</li><li>Make up to 3 plays: bank a card, place a property or play an action.</li><li>Moving a wildcard between its groups is free.</li><li>End your turn with 7 cards or fewer. On the game's opening turn the first player draws 1 card and makes 2 plays.</li></ul>
       <h3>Paying</h3><ul><li>Debts come out of your bank first; when amounts tie, action cards go before cash.</li><li>If your bank can't cover a debt, you pay the rest in properties of your choice. No change is given.</li><li>Cards in your hand are never taken. If a development is broken up, its upgrades go to the owner's bank.</li></ul>
       <h3>Blocking</h3><ul><li>When someone targets you, you're asked whether to play a Planning Objection. They can answer with their own, and so on.</li></ul>
-      <h3>The market</h3><ul><li>Three streets are for sale. Buying costs the listed price from your bank and uses a play.</li><li>Sold listings are replaced at the end of the turn, and once a round the oldest is swapped for a new one.</li></ul>
-      <h3>Reading the screen</h3><ul><li>The big card in the middle shows each AI play as it happens; a red outline means it targets you.</li><li>Each opponent's tile shows what they did on their last turn. Tap it for the full list, their developments and their bank.</li><li>Tap any of your cards, sets or market listings for options.</li></ul>
-      <p class="note">${BG.DECK_IDS.length} cards: 24 cash (£64m), 25 properties, 8 wildcards and ${CARDS.filter((c) => c.kind === "action").length} actions, plus 18 market streets.</p>`;
+      <h3>Reading the screen</h3><ul><li>The big card in the middle shows each AI play as it happens; a red outline means it targets you.</li><li>Each opponent's tile shows what they did on their last turn. Tap it for the full list, their developments and their bank.</li><li>Tap any of your cards or sets for options.</li></ul>
+      <p class="note">${BG.DECK_IDS.length} cards: 24 cash (£64m), 25 properties, 8 wildcards and ${CARDS.filter((c) => c.kind === "action").length} actions.</p>`;
   }
   function helpGroups() {
     return `<p class="sub">Rent shown for 1, 2 and 3 cards. A completed development can also take Planning Approval (+£3m) and a Penthouse (+£4m).</p>` +
-      GROUPS.map((g) => `<div class="gg" style="--g:${g.color}"><div class="gg-h"><span class="pill full" style="--g:${g.color}">${g.code}</span><b>${g.name}</b><span class="r">${g.size} cards · market £${g.price}m</span></div>
+      GROUPS.map((g) => `<div class="gg" style="--g:${g.color}"><div class="gg-h"><span class="pill full" style="--g:${g.color}">${g.code}</span><b>${g.name}</b><span class="r">${g.size} cards</span></div>
         <div class="gg-r">${g.rents.map((r, i) => `<span>${i + 1} card${i ? "s" : ""}<b>£${r}m</b></span>`).join("")}</div>
-        <p>${g.deck.join(", ")} <small>· streets: ${g.market.join(", ")}</small></p></div>`).join("");
+        <p>${g.deck.join(", ")}</p></div>`).join("");
   }
   function showHelp(tab = "basics") {
     const tabs = [["basics", "Basics"], ["cards", "Cards"], ["groups", "Groups"]];
@@ -632,7 +608,7 @@
   function showStart() {
     $("#game").classList.add("hidden"); $("#start").classList.remove("hidden");
     const saved = store.get("save", null);
-    $("#btnContinue").classList.toggle("hidden", !(saved && saved.v === 2 && saved.winner == null));
+    $("#btnContinue").classList.toggle("hidden", !(saved && saved.v === 3 && saved.winner == null));
     const st = store.get("stats", null);
     $("#statsLine").textContent = st && st.played ? `${st.won} wins from ${st.played} games${st.best ? ` · fastest win: round ${st.best}` : ""}${st.bestStreak > 1 ? ` · best streak ${st.bestStreak}` : ""}` : "";
   }
@@ -670,7 +646,6 @@
 
   // ---------- game screen wiring (delegated) ----------
   $("#hand").addEventListener("click", (e) => { const b = e.target.closest(".card"); if (b) cardFlow(+b.dataset.id); });
-  $("#market").addEventListener("click", (e) => { const b = e.target.closest("[data-mk]"); if (b) marketFlow(+b.dataset.mk); });
   $("#mySets").addEventListener("click", (e) => { const b = e.target.closest(".set"); if (b) setFlow(+b.dataset.sid, ME); });
   $("#opps").addEventListener("click", (e) => { const b = e.target.closest("[data-opp]"); if (b) oppFlow(+b.dataset.opp); });
   $("#goals").addEventListener("click", (e) => { if (e.target.closest("#gBank")) bankFlow(); else if (e.target.closest("#gDev")) showRules(); });

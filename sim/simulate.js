@@ -31,12 +31,12 @@ for (let g = 0; g < N; g++) {
   res.wins[s.winner]++; res.turns.push(s.turnCount); res.rounds.push(s.round);
   if (s.timeout) res.timeouts++;
   const w = s.players[s.winner]; res.winCash.push(E.cashTotal(w)); res.winDev.push(E.devCount(w));
-  res.bought += s.stats.bought; { const w = s.players[s.winner]; if ((w.fc||0) >= (w.fd||0)) res.cashLast++; else res.devLast++; } for (const k in s.stats.acts) (res.acts[k] = (res.acts[k]||0) + s.stats.acts[k]); for (const k in s.stats.banked) (res.bk[k] = (res.bk[k]||0) + s.stats.banked[k]); res.blocked += s.stats.blocked; res.rent += s.stats.rentPaid;
+   { const w = s.players[s.winner]; if ((w.fc||0) >= (w.fd||0)) res.cashLast++; else res.devLast++; } for (const k in s.stats.acts) (res.acts[k] = (res.acts[k]||0) + s.stats.acts[k]); for (const k in s.stats.banked) (res.bk[k] = (res.bk[k]||0) + s.stats.banked[k]); res.blocked += s.stats.blocked; res.rent += s.stats.rentPaid;
 }
 const q = (a, p) => { const b = a.slice().sort((x, y) => x - y); return b[Math.floor(p * (b.length - 1))]; };
 console.log(`${N} games, ${NP} players, levels ${levels.join("/")}, ${((Date.now() - t0) / N).toFixed(0)} ms/game`);
 console.log("wins by seat:", res.wins.map((w) => (100 * w / N).toFixed(1) + "%").join("  "));
 console.log("rounds  p10/median/p90:", q(res.rounds, .1), q(res.rounds, .5), q(res.rounds, .9), " timeouts:", res.timeouts, " stuck:", res.stuck || 0);
-console.log("winner bank median:", q(res.winCash, .5), " market buys/game:", (res.bought / N).toFixed(1), " paid/game: £" + (res.rent / N).toFixed(0) + "m");
+console.log("winner bank median:", q(res.winCash, .5), " paid/game: £" + (res.rent / N).toFixed(0) + "m");
 console.log("per game played/banked:", Object.keys(BG.ACTIONS).map((k) => k + " " + ((res.acts[k]||0)/N).toFixed(1) + "/" + ((res.bk[k]||0)/N).toFixed(1)).join(", "), " blocks:", (res.blocked/N).toFixed(1));
 console.log("winner's last condition met: cash " + (100*res.cashLast/N).toFixed(0) + "%, developments " + (100*res.devLast/N).toFixed(0) + "%");

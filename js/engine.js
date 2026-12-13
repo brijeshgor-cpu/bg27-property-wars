@@ -21,7 +21,7 @@
   const C = (id) => CARDS[id];
   const sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
   E.bankTotal = (p) => sum(p.bank, (id) => C(id).value);
-  // Only cash cards count towards the £20m goal; banked action cards still pay debts and buy from the market.
+  // Only cash cards count towards the £20m goal; banked action cards still pay debts.
   E.cashTotal = (p) => sum(p.bank, (id) => (C(id).kind === "money" ? C(id).value : 0));
   E.isComplete = (set) => {
     const g = GROUPS[set.group];
@@ -40,7 +40,7 @@
   E.hasWon = (p) => E.devCount(p) >= BG.WIN_SETS && E.cashTotal(p) >= BG.WIN_CASH;
   E.tableCards = (p) => p.sets.flatMap((s) => s.cards);
   E.setOf = (p, cid) => p.sets.find((s) => s.cards.includes(cid));
-  E.marketPrice = (s, idx) => Math.max(1, GROUPS[C(s.market[idx]).group].price - (s.discount || 0));
+  E.isRent = (act) => !!(ACTIONS[act] && ACTIONS[act].rent);
   E.cur = (s) => s.players[s.turn];
   E.clone = (s) => { const c = JSON.parse(JSON.stringify(s)); return c; };
 
@@ -57,14 +57,13 @@
   // ---------- game setup ----------
   E.newGame = function (opts) {
     const s = {
-      v: 2, seed: opts.seed >>> 0, rng: opts.seed >>> 0,
+      v: 3, seed: opts.seed >>> 0, rng: opts.seed >>> 0,
       players: opts.players.map((p, i) => ({ id: i, name: p.name, ai: !!p.ai, level: p.level || "normal", hand: [], bank: [], sets: [] })),
-      deck: BG.DECK_IDS.slice(), discard: [], marketDeck: BG.MARKET_IDS.slice(), market: [],
+      deck: BG.DECK_IDS.slice(), discard: [],
       turn: 0, plays: 0, phase: "play", action: null, prompt: null, winner: null, timeout: false,
-      turnCount: 0, round: 1, discount: 0, nextSid: 1, log: [], events: [], stats: { rentPaid: 0, bought: 0, acts: {}, banked: {}, blocked: 0 },
+      turnCount: 0, round: 1, nextSid: 1, log: [], events: [], stats: { rentPaid: 0, acts: {}, banked: {}, blocked: 0 },
     };
-    shuffle(s, s.deck); shuffle(s, s.marketDeck);
-    for (let i = 0; i < BG.MARKET_SIZE; i++) s.market.push(s.marketDeck.shift());
+    shuffle(s, s.deck);
     s.players.forEach((p) => draw(s, p, 5));
     s.turn = opts.first || 0;
     startTurn(s);
@@ -86,11 +85,12 @@
 
   function startTurn(s) {
     const p = E.cur(s);
-    s.plays = 0; s.discount = 0; s.phase = "play";
+    s.plays = 0; s.phase = "play";
     s.turnCount++;
-    // Opening turn of the game: the first player makes 2 plays, not 3 (offsets the first-move edge).
-    if (s.turnCount === 1) s.plays = 1;
-    const n = draw(s, p, p.hand.length === 0 ? 5 : 2);
+    // Opening turn of the game: the first player draws 1 card and makes 2 plays (offsets the first-move edge).
+    const opening = s.turnCount === 1;
+    if (opening) s.plays = 1;
+    const n = draw(s, p, p.hand.length === 0 ? 5 : opening ? 1 : 2);
     log(s, p.name + " drew " + n + " card" + (n === 1 ? "" : "s") + ".", p.id);
     ev(s, { type: "turn", p: p.id });
   }
@@ -197,20 +197,19 @@
     const p = s.players[pid];
     const opps = E.opponents(s, pid).map((i) => s.players[i]);
     switch (act) {
-      case "objection": case "review": return false;
+      case "objection": return false;
       case "gazump": return opps.some((o) => E.stealable(o).length);
       case "swap": return E.stealable(p).length > 0 && opps.some((o) => E.stealable(o).length);
       case "compulsory": return opps.some((o) => o.sets.some(E.isComplete));
-      case "rentOuter": case "rentInner": case "rentOne": return E.rentGroups(s, pid, act).length > 0;
+      case "review": return false;
       case "approval": return p.sets.some((x) => E.isComplete(x) && x.approval == null);
-      case "penthouse": return p.sets.some((x) => E.isComplete(x) && x.penthouse == null);
-      case "crash": return s.market.length > 0 || s.marketDeck.length > 0;
-      default: return true;
+      case "penthouse": return p.sets.some((x) => E.isComplete(x) && x.approval != null && x.penthouse == null);
+      default: return E.isRent(act) ? E.rentGroups(s, pid, act).length > 0 : true;
     }
   };
 
   // ---------- applying moves ----------
-  // move types: bank, place, moveWild, action, buy, end, discard, object, payProps
+  // move types: bank, place, moveWild, action, end, discard, object, payProps
   E.apply = function (s, pid, m) {
     if (s.winner) return err("Game over");
     const p = s.players[pid];
@@ -223,21 +222,6 @@
     if (m.type === "end") return endTurn(s, p);
     if (s.plays >= BG.PLAYS) return err("No plays left");
     const inHand = (id) => p.hand.includes(id);
-
-    if (m.type === "buy") {
-      const idx = m.idx; if (s.market[idx] == null) return err("Nothing there");
-      const price = E.marketPrice(s, idx);
-      if (E.bankTotal(p) < price) return err("Not enough in the bank");
-      const ids = pickBank(p.bank, price);
-      ids.forEach((id) => { p.bank.splice(p.bank.indexOf(id), 1); s.discard.push(id); });
-      const cid = s.market.splice(idx, 1)[0];
-      addToTable(s, p, cid, C(cid).group);
-      s.plays++; s.stats.bought++;
-      log(s, p.name + " bought " + C(cid).name + " (" + GROUPS[C(cid).group].name + ") for £" + price + "m.", pid);
-      ev(s, { type: "buy", p: pid, card: cid });
-      played(s, pid, cid, "Bought", "From the market for £" + price + "m");
-      return done(s);
-    }
 
     if (!inHand(m.card)) return err("Card not in hand");
     const c = C(m.card);
@@ -293,34 +277,28 @@
         draw(s, p, 2); log(s, p.name + " played Bridging Loan and drew 2.", pid);
         played(s, pid, m.card, "Played", "Drew 2 cards");
         return done(s);
-      case "crash":
-        finishCard(s, p, m.card); s.plays++; s.discount = 2;
-        // all current listings go to the bottom of the market deck and new ones are revealed
-        s.marketDeck.push(...s.market.splice(0));
-        while (s.market.length < BG.MARKET_SIZE && s.marketDeck.length) s.market.push(s.marketDeck.shift());
-        log(s, p.name + " played Market Crash: new listings, £2m off this turn.", pid);
-        played(s, pid, m.card, "Played", "New market listings, £2m off this turn");
-        return done(s);
       case "approval": case "penthouse": {
         const set = p.sets.find((x) => x.sid === m.sid);
         if (!set || !E.isComplete(set)) return err("Pick a completed development");
         if (act === "approval" && set.approval != null) return err("Already approved");
-        if (act === "penthouse" && set.penthouse != null) return err("Already has a Penthouse");
+        if (act === "penthouse" && (set.approval == null || set.penthouse != null)) return err("Needs Planning Approval first");
         takeFromHand(p, m.card); set[act] = m.card; s.plays++;
         log(s, p.name + " added " + c.name + " to " + GROUPS[set.group].name + " (rent £" + E.rentOf(set) + "m).", pid);
         played(s, pid, m.card, "Played", "On " + GROUPS[set.group].name + ": rent now £" + E.rentOf(set) + "m");
         return done(s);
       }
-      case "debt": case "tax": case "gazump": case "swap": case "compulsory": case "rentOne":
+      case "debt": case "gazump": case "swap": case "compulsory":
         if (!okTarget(m.target)) return err("Pick a player");
         A.targets = [m.target]; break;
-      case "service": case "rentOuter": case "rentInner":
+      case "service":
         A.targets = opps.slice(); break;
+      default:
+        if (ACTIONS[act].rent === "one") { if (!okTarget(m.target)) return err("Pick a player"); A.targets = [m.target]; }
+        else if (ACTIONS[act].rent === "all") A.targets = opps.slice();
     }
     const T = m.target != null ? s.players[m.target] : null;
     if (act === "debt") A.amount = 5;
     if (act === "service") A.amount = 2;
-    if (act === "tax") A.amount = 3;
     if (act === "gazump") {
       if (!E.stealable(T).includes(m.prop)) return err("Pick a property outside a completed development");
       A.prop = m.prop;
@@ -335,13 +313,14 @@
       A.sid = m.sid;
     }
     let cost = 1;
-    if (act === "rentOuter" || act === "rentInner" || act === "rentOne") {
+    if (E.isRent(act)) {
       const rg = E.rentGroups(s, pid, act).find((x) => x.group === m.group);
       if (!rg) return err("Pick one of your groups");
       A.group = m.group; A.amount = rg.rent;
       if (m.review != null) {
         if (!p.hand.includes(m.review) || C(m.review).act !== "review") return err("No Rent Review");
-        A.amount *= 2; A.double = true; finishCard(s, p, m.review); s.stats.acts.review = (s.stats.acts.review || 0) + 1;
+        if (s.plays + 2 > BG.PLAYS) return err("A Rent Review needs a second play");
+        A.amount *= 2; A.double = true; finishCard(s, p, m.review); cost = 2; s.stats.acts.review = (s.stats.acts.review || 0) + 1;
       }
     }
     finishCard(s, p, m.card); s.plays += cost;
@@ -358,7 +337,6 @@
     const tn = A.targets.length === 1 ? E.name(s, A.targets[0]) : "everyone";
     switch (A.act) {
       case "debt": return " on " + tn + " (£5m)";
-      case "tax": return " on " + tn + " (£3m from bank)";
       case "service": return " (£2m each)";
       case "gazump": return " to take " + C(A.prop).name + " from " + tn;
       case "swap": return ": " + C(A.mine).name + " for " + tn + "'s " + C(A.prop).name;
@@ -396,10 +374,10 @@
 
   function effect(s, A, t) {
     const P = s.players[A.actor], T = s.players[t];
+    if (E.isRent(A.act)) return collect(s, t, A.actor, A.amount, false);
     switch (A.act) {
-      case "debt": case "service": case "rentOuter": case "rentInner": case "rentOne":
+      case "debt": case "service":
         return collect(s, t, A.actor, A.amount, false);
-      case "tax": return collect(s, t, A.actor, A.amount, true);
       case "gazump":
         if (E.stealable(T).includes(A.prop)) { giveProp(s, T, P, A.prop); log(s, P.name + " took " + C(A.prop).name + ".", A.actor); }
         return true;
@@ -472,14 +450,8 @@
   }
 
   function nextTurn(s) {
-    // refill market
-    while (s.market.length < BG.MARKET_SIZE && s.marketDeck.length) s.market.push(s.marketDeck.shift());
     s.turn = (s.turn + 1) % s.players.length;
-    if (s.turn === 0) {
-      s.round++;
-      // the market moves on once a round: oldest listing goes back, a new one comes in
-      if (s.marketDeck.length && s.market.length) { s.marketDeck.push(s.market.shift()); s.market.push(s.marketDeck.shift()); }
-    }
+    if (s.turn === 0) s.round++;
     if (s.turnCount >= E.TURN_CAP) { timeoutWin(s); return; }
     startTurn(s);
   }

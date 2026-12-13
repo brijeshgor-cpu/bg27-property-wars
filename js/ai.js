@@ -37,7 +37,7 @@
     const devProg = Math.min(complete, 3) + partial.slice(0, need).reduce((t, f) => t + f * f * ((LEVELS[p.level] || LEVELS.normal).w || W0).part, 0);
     const devF = devProg / 3, cashF = Math.min(bank, BG.WIN_CASH) / BG.WIN_CASH;
     const W = (LEVELS[p.level] || LEVELS.normal).w || W0;
-    // banked action cards don't count for the goal but still buy from the market and shield cash from debts
+    // banked action cards don't count for the goal but still shield cash from debts
     let sc = W.dev * devF + W.cash * cashF + W.mix * devF * cashF + W.inc * income + (W.oth != null ? W.oth : 0.35) * Math.min(other, 15) + Math.max(0, complete - 3) * 4 + 0.05 * Math.max(0, bank - 20);
     if (complete >= 3) sc += 15 * cashF;
     if (bank >= BG.WIN_CASH) sc += 15 * devF;
@@ -136,28 +136,14 @@
       } else {
         if (c.value > 0) out.push({ type: "bank", card: id });
         if (!E.actionPlayable(s, pid, c.act)) return;
-        const review = p.hand.find((x) => C(x).act === "review");
+        const review = playsLeft >= 2 ? p.hand.find((x) => C(x).act === "review") : undefined;
         switch (c.act) {
-          case "loan": case "crash": case "service": out.push({ type: "action", card: id }); break;
+          case "loan": case "service": out.push({ type: "action", card: id }); break;
           case "approval": case "penthouse":
             p.sets.filter((x) => E.isComplete(x) && (c.act === "approval" ? x.approval == null : x.penthouse == null))
               .forEach((x) => out.push({ type: "action", card: id, sid: x.sid }));
             break;
-          case "debt": case "tax": opps.forEach((t) => out.push({ type: "action", card: id, target: t })); break;
-          case "rentOuter": case "rentInner":
-            E.rentGroups(s, pid, c.act).forEach((r) => {
-              out.push({ type: "action", card: id, group: r.group });
-              if (review != null) out.push({ type: "action", card: id, group: r.group, review });
-            });
-            break;
-          case "rentOne": {
-            const rg = E.rentGroups(s, pid, c.act).sort((a, b) => b.rent - a.rent)[0];
-            opps.forEach((t) => {
-              out.push({ type: "action", card: id, group: rg.group, target: t });
-              if (review != null) out.push({ type: "action", card: id, group: rg.group, target: t, review });
-            });
-            break;
-          }
+          case "debt": opps.forEach((t) => out.push({ type: "action", card: id, target: t })); break;
           case "gazump":
             opps.forEach((t) => E.stealable(s.players[t]).forEach((pr) => out.push({ type: "action", card: id, target: t, prop: pr })));
             break;
@@ -170,10 +156,22 @@
           case "compulsory":
             opps.forEach((t) => s.players[t].sets.filter(E.isComplete).forEach((x) => out.push({ type: "action", card: id, target: t, sid: x.sid })));
             break;
+          default:
+            if (BG.ACTIONS[c.act].rent === "all") {
+              E.rentGroups(s, pid, c.act).forEach((r) => {
+                out.push({ type: "action", card: id, group: r.group });
+                if (review != null) out.push({ type: "action", card: id, group: r.group, review });
+              });
+            } else if (BG.ACTIONS[c.act].rent === "one") {
+              const rg = E.rentGroups(s, pid, c.act).sort((a, b) => b.rent - a.rent)[0];
+              opps.forEach((t) => {
+                out.push({ type: "action", card: id, group: rg.group, target: t });
+                if (review != null) out.push({ type: "action", card: id, group: rg.group, target: t, review });
+              });
+            }
         }
       }
     });
-    s.market.forEach((id, idx) => { if (E.bankTotal(p) >= E.marketPrice(s, idx)) out.push({ type: "buy", idx }); });
     if (L.wilds) p.sets.forEach((set) => set.cards.forEach((id) => {
       const c = C(id);
       if (c.kind === "wild" && !E.isComplete(set))
@@ -193,26 +191,7 @@
     if (!r.ok) return -Infinity;
     settle(c);
     let v = evalFor(c, pid);
-    if (m.type === "action" && C(m.card).act === "crash") {
-      // New listings come from the hidden market deck: value the discount on today's listings, not the unseen ones.
-      const c0 = simClone(s); c0.discount = 2; c0.plays++;
-      const p0 = c0.players[pid]; p0.hand.splice(p0.hand.indexOf(m.card), 1);
-      let bestBuy = evalFor(c0, pid);
-      if (c0.plays < BG.PLAYS) c0.market.forEach((_, idx) => {
-        if (E.bankTotal(p0) < E.marketPrice(c0, idx)) return;
-        const c2 = simClone(c0); if (E.apply(c2, pid, { type: "buy", idx }).ok) bestBuy = Math.max(bestBuy, evalFor(c2, pid));
-      });
-      return bestBuy - 0.3;
-    }
-    if (false) {
-      let bestBuy = v;
-      c.market.forEach((_, idx) => {
-        if (E.bankTotal(c.players[pid]) < E.marketPrice(c, idx)) return;
-        const c2 = simClone(c); if (E.apply(c2, pid, { type: "buy", idx }).ok) bestBuy = Math.max(bestBuy, evalFor(c2, pid));
-      });
-      v = bestBuy - 0.5;
-    }
-    if (m.type === "action" && m.target != null || (m.type === "action" && ["service", "rentOuter", "rentInner"].includes(C(m.card).act))) {
+    if (m.type === "action" && m.target != null || (m.type === "action" && (C(m.card).act === "service" || BG.ACTIONS[C(m.card).act].rent === "all"))) {
       if (L.aware) {
         const ts = m.target != null ? [m.target] : E.opponents(s, pid);
         const pb = ts.reduce((t, x) => t + pObj(s, pid, x), 0) / ts.length;
