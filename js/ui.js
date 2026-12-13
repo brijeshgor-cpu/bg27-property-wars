@@ -264,7 +264,7 @@
   function openSheet(html, wire, locked = false) {
     sheetLocked = locked;
     const sh = $("#sheet");
-    sh.innerHTML = html; sh.classList.remove("hidden"); $("#scrim").classList.remove("hidden");
+    sh.innerHTML = html; sh.classList.remove("hidden", "wide"); $("#scrim").classList.remove("hidden");
     sh.scrollTop = 0;
     if (wire) wire(sh);
     const f = sh.querySelector(".opt:not(:disabled), .btn.primary, .btn"); if (f) f.focus({ preventScroll: true });
@@ -318,7 +318,8 @@
       }
       if (c.value > 0) opts.push({ label: `Bank as £${c.value}m`, small: "Counts as cash", v: () => play({ type: "bank", card: id }) });
     }
-    pick(esc(c.name), "", opts, (f) => f && f(), big);
+    pick(esc(c.name), "", opts, (f) => f && f(), big + `<p class="note" style="margin:-4px 0 12px"><button class="link" data-help>All cards and what they do</button></p>`);
+    const hl = $("#sheet [data-help]"); if (hl) hl.addEventListener("click", () => showHelp("cards"));
   }
   function cardText(c) {
     if (c.kind === "money") return `<p class="sub">Bank it to build towards £20m. Banked cards also pay debts and market purchases.</p>`;
@@ -512,20 +513,90 @@
   }
 
   // ---------- rules & log ----------
-  function rulesHTML() {
-    const rows = GROUPS.map((g) => `<tr><td><span class="pill full" style="--g:${g.color}">${g.code}</span> ${g.name}</td><td>${g.size}</td><td>${g.rents.map((r) => "£" + r + "m").join(" / ")}</td><td>£${g.price}m</td></tr>`).join("");
-    const acts = Object.entries(ACTIONS).map(([k, a]) => `<tr><td><b>${a.name}</b> ×${a.n}</td><td>${esc(a.text)}</td></tr>`).join("");
-    return `<div class="rules"><h2>How to play</h2>
-      <p class="sub">Be the first to own <b>3 completed developments</b> in different groups <b>and</b> have <b>£20m in cash cards</b> in your bank at the same time. Banked action cards don't count towards the £20m.</p>
-      <h3>Your turn</h3><ul><li>Draw 2 cards (5 if your hand is empty).</li><li>Make up to 3 plays: bank a card, place a property, play an action, or buy from the market.</li><li>Moving a wildcard between groups is free.</li><li>End your turn with 7 cards or fewer. The first player of the game makes 2 plays on their opening turn.</li></ul>
-      <h3>Paying</h3><ul><li>Debts come out of your bank first (action cards before cash when the amounts tie). If your bank can't cover it, you pay the rest in property of your choice.</li><li>No change is given. If you can't cover it all, you pay everything you have.</li><li>Upgrades on a development that's broken up go to the owner's bank.</li></ul>
-      <h3>The market</h3><ul><li>Three street properties are for sale. Buying costs the listed price from your bank and uses a play.</li><li>Sold listings are replaced at the end of the turn. Once a round, the oldest listing is swapped for a new one.</li></ul>
-      <h3>Groups</h3><div class="scroll"><table><tr><th>Group</th><th>Cards</th><th>Rent</th><th>Market</th></tr>${rows}</table></div>
-      <h3>Action cards</h3><p>Any action card can be banked for its value instead. It then pays debts and market purchases, but doesn't count towards the £20m.</p><div class="scroll"><table>${acts}</table></div>
-      <h3>Deck</h3><p>${BG.DECK_IDS.length} cards: 24 cash (£64m), 25 properties, 8 wildcards and ${BG.CARDS.filter((c) => c.kind === "action").length} actions, plus 18 market streets.</p></div>
-      <div class="acts"><button class="btn" data-x>Close</button></div>`;
+  // ---------- help: basics, card glossary, groups ----------
+  const CAT = [
+    ["Defence", ["objection"]],
+    ["Take property", ["gazump", "swap", "compulsory"]],
+    ["Collect money", ["rentOuter", "rentInner", "rentOne", "review", "debt", "service", "tax"]],
+    ["Build", ["approval", "penthouse"]],
+    ["Draw and market", ["loan", "crash"]],
+  ];
+  const TIP = {
+    objection: "Hold it rather than banking it, and save it for a Compulsory Purchase or a big rent. If they answer with their own Objection, the action goes ahead.",
+    gazump: "Take the card that completes one of your sets, or the one that stops a rival finishing theirs.",
+    swap: "Give away a stray card you can't use for one that completes a set.",
+    compulsory: "The biggest swing in the game: one card moves a whole development, upgrades included. Check who might still hold an Objection.",
+    debt: "Aim at whoever has the most cash: debts come out of the bank first.",
+    service: "Best when everyone has something in the bank.",
+    tax: "Only takes from the bank, never property, so it's a direct hit on a rival's £20m.",
+    rentOuter: "Charge for your highest-rent set in the band. Add a Rent Review to double it.",
+    rentInner: "The Inner groups have the biggest rents. Add a Rent Review to double it.",
+    rentOne: "Works with any of your sets. Choose the player with the most cash.",
+    review: "Doesn't use a play. Pair it with rent on a completed or upgraded development.",
+    loan: "Play it early in your turn so you have more cards to choose from.",
+    crash: "Saves £2m on a purchase and refreshes the listings. Buy in the same turn.",
+    approval: "+£3m rent on a completed development. If the set is broken up, the card goes back to the owner's bank.",
+    penthouse: "+£4m rent on a completed development. Stacks with Planning Approval for +£7m.",
+  };
+  const BLOCKABLE = new Set(["gazump", "swap", "compulsory", "debt", "service", "tax", "rentOuter", "rentInner", "rentOne"]);
+  const firstCard = (f) => CARDS.find(f).id;
+  function glossRow(id, name, badges, what, tip, key) {
+    return `<div class="gl" data-k="${esc((key || name + " " + what + " " + (tip || "")).toLowerCase())}">${cardHTML(id, { div: true, sm: true })}
+      <div class="gl-t"><b>${esc(name)}</b><div class="gl-b">${badges.map((b) => `<span class="${b[1] || ""}">${esc(b[0])}</span>`).join("")}</div>
+      <p>${esc(what)}</p>${tip ? `<p class="tip">${esc(tip)}</p>` : ""}</div></div>`;
   }
-  function showRules() { openSheet(rulesHTML(), (sh) => sh.querySelector("[data-x]").addEventListener("click", () => closeSheet())); }
+  function helpCards() {
+    const basics = [
+      glossRow(firstCard((c) => c.kind === "money" && c.value === 5), "Cash", [["24 cards"], ["£1m–£5m"]], "Bank it. Cash cards are the only cards that count towards your £20m goal. Banked cards pay your debts and market purchases.", "Bank cash early: debts come out of your bank first, so a bigger bank also protects your properties."),
+      glossRow(firstCard((c) => c.kind === "prop" && c.group === 6), "Property", [["25 cards"], ["9 groups"]], "Place it in front of you to build a development. A group's card count completes it. Properties can't be banked; their value is used only when you pay in property.", "Collect the groups you can finish soonest. Two-card groups (Southside, Prime) complete fastest."),
+      glossRow(firstCard((c) => c.kind === "wild" && !c.any), "Wildcard", [["6 cards"]], "Counts as either of its two groups. You can move it between them on your turn for free.", "Keep it flexible: move it to whichever set it completes."),
+      glossRow(firstCard((c) => c.any), "Any group wildcard", [["2 cards"], ["£0m"]], "Counts as any group, but has no cash value and can't complete a development on its own.", "Use it to finish a set you're one card short of."),
+      glossRow(firstCard((c) => c.street), "Market street", [["18 cards"], ["Market only"]], "Three are listed in the market. Buy one with your bank (no change given); it uses a play and goes straight into your developments.", "Buying spends cash you need for the £20m, so buy the card that completes a set."),
+    ].join("");
+    const acts = CAT.map(([cat, keys]) => `<div class="sect">${cat}</div>` + keys.map((k) => {
+      const a = ACTIONS[k];
+      const badges = [["×" + a.n], ["Bank £" + a.v + "m"]];
+      if (BLOCKABLE.has(k)) badges.push(["Can be blocked", "blk"]);
+      if (k === "review") badges.push(["No play used", "ok"]);
+      return glossRow(firstCard((c) => c.act === k), a.name, badges, a.text, TIP[k], [a.name, a.short, a.text, TIP[k], cat, ...badges.map((b) => b[0])].join(" "));
+    }).join("")).join("");
+    return `<input class="gl-q" id="glq" type="search" placeholder="Search cards" aria-label="Search cards">
+      <div id="glList"><div class="sect">Basics</div>${basics}${acts}<p class="empty hidden" id="glNone">No cards match.</p></div>
+      <p class="note">Every action card can be banked for its value instead of played. Banked action cards pay debts and buy from the market but don't count towards the £20m.</p>`;
+  }
+  function helpBasics() {
+    return `<p class="sub">Be the first to own <b>3 completed developments</b> in different groups <b>and</b> have <b>£20m in cash cards</b> in your bank at the same time.</p>
+      <h3>Your turn</h3><ul><li>Draw 2 cards (5 if your hand is empty).</li><li>Make up to 3 plays: bank a card, place a property, play an action, or buy from the market.</li><li>Moving a wildcard between its groups is free.</li><li>End your turn with 7 cards or fewer. The first player makes only 2 plays on the game's opening turn.</li></ul>
+      <h3>Paying</h3><ul><li>Debts come out of your bank first; when amounts tie, action cards go before cash.</li><li>If your bank can't cover a debt, you pay the rest in properties of your choice. No change is given.</li><li>Cards in your hand are never taken. If a development is broken up, its upgrades go to the owner's bank.</li></ul>
+      <h3>Blocking</h3><ul><li>When someone targets you, you're asked whether to play a Planning Objection. They can answer with their own, and so on.</li></ul>
+      <h3>The market</h3><ul><li>Three streets are for sale. Buying costs the listed price from your bank and uses a play.</li><li>Sold listings are replaced at the end of the turn, and once a round the oldest is swapped for a new one.</li></ul>
+      <h3>Reading the screen</h3><ul><li>The big card in the middle shows each AI play as it happens; a red outline means it targets you.</li><li>Each opponent's tile shows what they did on their last turn. Tap it for the full list, their developments and their bank.</li><li>Tap any of your cards, sets or market listings for options.</li></ul>
+      <p class="note">${BG.DECK_IDS.length} cards: 24 cash (£64m), 25 properties, 8 wildcards and ${CARDS.filter((c) => c.kind === "action").length} actions, plus 18 market streets.</p>`;
+  }
+  function helpGroups() {
+    return `<p class="sub">Rent shown for 1, 2 and 3 cards. A completed development can also take Planning Approval (+£3m) and a Penthouse (+£4m).</p>` +
+      GROUPS.map((g) => `<div class="gg" style="--g:${g.color}"><div class="gg-h"><span class="pill full" style="--g:${g.color}">${g.code}</span><b>${g.name}</b><span class="r">${g.size} cards · market £${g.price}m</span></div>
+        <div class="gg-r">${g.rents.map((r, i) => `<span>${i + 1} card${i ? "s" : ""}<b>£${r}m</b></span>`).join("")}</div>
+        <p>${g.deck.join(", ")} <small>· streets: ${g.market.join(", ")}</small></p></div>`).join("");
+  }
+  function showHelp(tab = "basics") {
+    const tabs = [["basics", "Basics"], ["cards", "Cards"], ["groups", "Groups"]];
+    const body = tab === "cards" ? helpCards() : tab === "groups" ? helpGroups() : helpBasics();
+    openSheet(`<div class="rules help"><h2>Help</h2><div class="seg" style="margin:10px 0 6px">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("")}</div>${body}</div>
+      <div class="acts"><button class="btn" data-x>Close</button></div>`, (sh) => {
+      sh.classList.add("wide");
+      sh.querySelector("[data-x]").addEventListener("click", () => closeSheet());
+      sh.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => showHelp(b.dataset.tab)));
+      const q = sh.querySelector("#glq");
+      if (q) q.addEventListener("input", () => {
+        const v = q.value.trim().toLowerCase(); let n = 0;
+        sh.querySelectorAll(".gl").forEach((r) => { const ok = !v || r.dataset.k.includes(v); r.classList.toggle("hidden", !ok); if (ok) n++; });
+        sh.querySelectorAll("#glList .sect").forEach((h) => h.classList.toggle("hidden", !!v));
+        sh.querySelector("#glNone").classList.toggle("hidden", n > 0);
+      });
+    });
+  }
+  const showRules = () => showHelp("basics");
   function showLog() {
     let last = -1;
     const items = S.log.slice().reverse().map((l) => { let h = ""; if (l.n !== last) { h = `<div class="tn">Turn ${l.n}</div>`; last = l.n; } return h + `<div>${esc(l.t)}</div>`; }).join("");
@@ -537,12 +608,14 @@
       <button class="opt" data-a="resume">Resume</button>
       <button class="opt" data-a="speed">AI speed<span class="r">${fast ? "Fast" : "Normal"}</span></button>
       <button class="opt" data-a="rules">How to play</button>
+      <button class="opt" data-a="cards">Card glossary</button>
       <button class="opt" data-a="quit">Leave game<small>Your game is saved. Continue it from the start screen.</small></button></div>`, (sh) => {
       sh.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => {
         const a = b.dataset.a;
         if (a === "resume") closeSheet();
         if (a === "speed") { store.set("fast", !fast); showMenu(); }
-        if (a === "rules") showRules();
+        if (a === "rules") showHelp("basics");
+        if (a === "cards") showHelp("cards");
         if (a === "quit") { closeSheet(true); clearTimeout(timer); showStart(); }
       }));
     });
@@ -593,6 +666,7 @@
     enterGame();
   });
   $("#btnRules0").addEventListener("click", showRules);
+  $("#btnCards0").addEventListener("click", () => showHelp("cards"));
 
   // ---------- game screen wiring (delegated) ----------
   $("#hand").addEventListener("click", (e) => { const b = e.target.closest(".card"); if (b) cardFlow(+b.dataset.id); });
