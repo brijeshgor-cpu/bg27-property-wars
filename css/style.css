@@ -92,6 +92,8 @@ svg { display: block; }
 .opp .lv { font-size: 11px; color: var(--dim); font-weight: 600; margin-left: auto; }
 .opp .nums { display: flex; gap: 12px; font-size: 13px; color: var(--mute); }
 .opp .nums b { color: var(--ink); font-weight: 700; }
+.opp .nums span { white-space: nowrap; }
+.opp .nums i { font-style: normal; }
 .pills { display: flex; flex-wrap: wrap; gap: 4px; min-height: 18px; }
 .pill { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, var(--g) 18%, transparent); color: var(--g); line-height: 14px; }
 .pill.full { background: var(--g); color: #0C0D10; }
@@ -265,6 +267,7 @@ button.card:hover { transform: translateY(-4px); border-color: #3b404c; }
   .opps { grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 6px; }
   .opp { padding: 8px; gap: 5px; }
   .opp .lv { display: none; }
+  .opp .nums .u { display: none; }
   .opp .nums { gap: 8px; font-size: 12px; }
   .opp .nm { font-size: 13px; }
   .av { width: 22px; height: 22px; font-size: 11px; }

@@ -21,6 +21,8 @@
   const C = (id) => CARDS[id];
   const sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
   E.bankTotal = (p) => sum(p.bank, (id) => C(id).value);
+  // Only cash cards count towards the £20m goal; banked action cards still pay debts and buy from the market.
+  E.cashTotal = (p) => sum(p.bank, (id) => (C(id).kind === "money" ? C(id).value : 0));
   E.isComplete = (set) => {
     const g = GROUPS[set.group];
     return set.cards.length >= g.size && set.cards.some((id) => !C(id).any);
@@ -35,7 +37,7 @@
   };
   E.completeGroups = (p) => new Set(p.sets.filter(E.isComplete).map((s) => s.group));
   E.devCount = (p) => E.completeGroups(p).size;
-  E.hasWon = (p) => E.devCount(p) >= BG.WIN_SETS && E.bankTotal(p) >= BG.WIN_CASH;
+  E.hasWon = (p) => E.devCount(p) >= BG.WIN_SETS && E.cashTotal(p) >= BG.WIN_CASH;
   E.tableCards = (p) => p.sets.flatMap((s) => s.cards);
   E.setOf = (p, cid) => p.sets.find((s) => s.cards.includes(cid));
   E.marketPrice = (s, idx) => Math.max(1, GROUPS[C(s.market[idx]).group].price - (s.discount || 0));
@@ -116,17 +118,19 @@
   }
 
   // Smallest-overpay subset of bank cards covering amount (DP over sums). Returns card ids.
+  const cashIn = (ids) => ids.reduce((n, id) => n + (C(id).kind === "money" ? C(id).value : 0), 0);
   function pickBank(bank, amount) {
     const best = new Map(); best.set(0, []);
     for (const id of bank) {
       const v = C(id).value;
       for (const [t, ids] of [...best.entries()]) {
         const nt = t + v;
-        if (!best.has(nt) || best.get(nt).length > ids.length + 1) best.set(nt, ids.concat(id));
+        const cand = ids.concat(id), cur = best.get(nt);
+        if (!cur || cashIn(cand) < cashIn(cur) || (cashIn(cand) === cashIn(cur) && cand.length < cur.length)) best.set(nt, cand);
       }
     }
     let pick = null, pv = Infinity;
-    for (const [t, ids] of best) if (t >= amount && (t < pv || (t === pv && ids.length < pick.length))) { pv = t; pick = ids; }
+    for (const [t, ids] of best) if (t >= amount && (t < pv || (t === pv && (cashIn(ids) < cashIn(pick) || (cashIn(ids) === cashIn(pick) && ids.length < pick.length))))) { pv = t; pick = ids; }
     return pick || bank.slice();
   }
   E.pickBank = pickBank;
@@ -476,18 +480,18 @@
     const order = s.players.map((_, i) => (s.turn + i) % s.players.length);
     for (const i of order) if (E.hasWon(s.players[i])) {
       s.winner = i; s.phase = "over"; s.prompt = null;
-      log(s, s.players[i].name + " wins with " + E.devCount(s.players[i]) + " developments and £" + E.bankTotal(s.players[i]) + "m banked.", i);
+      log(s, s.players[i].name + " wins with " + E.devCount(s.players[i]) + " developments and £" + E.cashTotal(s.players[i]) + "m in cash.", i);
       ev(s, { type: "win", p: i });
       return true;
     }
     return false;
   }
   function timeoutWin(s) {
-    const sc = (p) => Math.min(E.devCount(p), 3) * 100 + Math.min(E.bankTotal(p), 20) * 5 + E.bankTotal(p);
+    const sc = (p) => Math.min(E.devCount(p), 3) * 100 + Math.min(E.cashTotal(p), 20) * 5 + E.bankTotal(p);
     let best = 0; s.players.forEach((p, i) => { if (sc(p) > sc(s.players[best])) best = i; });
     s.winner = best; s.timeout = true; s.phase = "over"; s.prompt = null;
     log(s, "Turn limit reached. " + s.players[best].name + " wins on progress.", best);
   }
 
-  E.score = (p) => ({ dev: E.devCount(p), cash: E.bankTotal(p) });
+  E.score = (p) => ({ dev: E.devCount(p), cash: E.cashTotal(p) });
 })(typeof window !== "undefined" ? window : globalThis);

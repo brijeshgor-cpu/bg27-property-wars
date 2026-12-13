@@ -1,7 +1,8 @@
-# BG27 Property Wars: rules (v1.1)
+# BG27 Property Wars: rules (v1.2)
 
 ## Goal
-Be the first to have **3 completed developments in different groups** and **£20m banked** at the same time.
+Be the first to have **3 completed developments in different groups** and **£20m in cash cards** in your bank at the same time.
+Banked action cards don't count towards the £20m, but they still pay debts and market purchases.
 The game checks after every play, so you can win in the middle of someone else's action (e.g. when rent is paid to you).
 
 ## Setup
@@ -11,7 +12,7 @@ player goes first. On the opening turn of the game, the first player makes 2 pla
 ## Your turn
 1. Draw 2 cards (5 if your hand is empty).
 2. Make up to **3 plays**. A play is one of:
-   - bank a cash or action card (action cards bank at their value);
+   - bank a cash or action card (action cards bank at their value but don't count towards the £20m);
    - place a property or wildcard in front of you;
    - play an action card;
    - buy a property from the market.
@@ -19,7 +20,8 @@ player goes first. On the opening turn of the game, the first player makes 2 pla
 4. End your turn with no more than 7 cards; discard the extra.
 
 ## Paying
-- Debts are paid **from your bank first**. You can't protect cash by paying in property.
+- Debts are paid **from your bank first**. You can't protect cash by paying in property. The bank cards paid are chosen to
+  overpay as little as possible; when two choices overpay equally, action cards go before cash.
 - If your bank can't cover a debt, it all goes, and you choose properties to cover the rest.
 - No change is given. If you can't cover a debt, you pay everything you have. Cards in your hand are never taken.
 - If a development is broken up, its upgrades go to the owner's bank.

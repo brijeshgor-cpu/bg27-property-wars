@@ -19,7 +19,7 @@ function play(seed) {
       if (!s.prompt) E.apply(s, pid, { type: "end" }); else { console.error("bad prompt answer", res, s.prompt); break; }
     }
     s.events.length = 0;
-    s.players.forEach((p) => { if (p.fc == null && E.bankTotal(p) >= BG.WIN_CASH) p.fc = s.turnCount; if (p.fd == null && E.devCount(p) >= 3) p.fd = s.turnCount; });
+    s.players.forEach((p) => { if (p.fc == null && E.cashTotal(p) >= BG.WIN_CASH) p.fc = s.turnCount; if (p.fd == null && E.devCount(p) >= 3) p.fd = s.turnCount; });
   }
   return s;
 }
@@ -30,7 +30,7 @@ for (let g = 0; g < N; g++) {
   if (s.winner == null) { res.stuck = (res.stuck || 0) + 1; continue; }
   res.wins[s.winner]++; res.turns.push(s.turnCount); res.rounds.push(s.round);
   if (s.timeout) res.timeouts++;
-  const w = s.players[s.winner]; res.winCash.push(E.bankTotal(w)); res.winDev.push(E.devCount(w));
+  const w = s.players[s.winner]; res.winCash.push(E.cashTotal(w)); res.winDev.push(E.devCount(w));
   res.bought += s.stats.bought; { const w = s.players[s.winner]; if ((w.fc||0) >= (w.fd||0)) res.cashLast++; else res.devLast++; } for (const k in s.stats.acts) (res.acts[k] = (res.acts[k]||0) + s.stats.acts[k]); for (const k in s.stats.banked) (res.bk[k] = (res.bk[k]||0) + s.stats.banked[k]); res.blocked += s.stats.blocked; res.rent += s.stats.rentPaid;
 }
 const q = (a, p) => { const b = a.slice().sort((x, y) => x - y); return b[Math.floor(p * (b.length - 1))]; };

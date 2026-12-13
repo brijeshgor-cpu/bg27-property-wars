@@ -110,13 +110,13 @@
       const thinking = active || (S.prompt && S.prompt.player === p.id);
       return `<button class="opp ${active ? "active" : ""} ${thinking ? "thinking" : ""}" data-opp="${p.id}">
         <div class="who"><span class="av" style="background:${pcol(p.id)}">${esc(p.name[0])}</span><span class="nm">${esc(p.name)}</span><span class="lv">${LEVEL_NAME[p.level]}</span></div>
-        <div class="nums"><span><b>£${E.bankTotal(p)}m</b></span><span><b>${E.devCount(p)}</b>/3 dev</span><span>${p.hand.length} cards</span></div>
+        <div class="nums"><span title="Cash towards £20m"><b>£${E.cashTotal(p)}m</b><i class="u"> cash</i></span><span><b>${E.devCount(p)}</b>/3<i class="u"> dev</i></span><span>${p.hand.length} cards</span></div>
         <div class="pills">${setPills(p)}</div></button>`;
     }).join("");
 
     // market
     const canBuy = E.canAct(S, ME);
-    const bank = E.bankTotal(S.players[ME]);
+    const bank = E.bankTotal(S.players[ME]), cash = E.cashTotal(S.players[ME]);
     $("#market").innerHTML = S.market.map((id, i) => {
       const price = E.marketPrice(S, i), full = GROUPS[C(id).group].price;
       return cardHTML(id, { mk: true, price, was: price < full ? full : null, cant: !canBuy || bank < price, attr: ` data-mk="${i}"` });
@@ -132,8 +132,8 @@
     $("#goals").innerHTML = `
       <button class="goal" id="gDev"><div class="gt"><span>Developments</span><b>${dev}<small style="color:var(--dim);font-size:13px">/3</small></b></div>
         <div class="dots">${[0, 1, 2].map((i) => `<i class="${i < dev ? "on" : ""}"></i>`).join("")}</div></button>
-      <button class="goal" id="gBank"><div class="gt"><span>Bank</span><b style="color:${bank >= BG.WIN_CASH ? "var(--cash)" : "var(--ink)"}">£${bank}m<small style="color:var(--dim);font-size:13px"> / £20m</small></b></div>
-        <div class="bar"><i style="width:${Math.min(100, (bank / BG.WIN_CASH) * 100)}%"></i></div></button>`;
+      <button class="goal" id="gBank"><div class="gt"><span>Cash${bank > cash ? ` <small style="color:var(--dim)">· bank £${bank}m</small>` : ""}</span><b style="color:${cash >= BG.WIN_CASH ? "var(--cash)" : "var(--ink)"}">£${cash}m<small style="color:var(--dim);font-size:13px"> / £20m</small></b></div>
+        <div class="bar"><i style="width:${Math.min(100, (cash / BG.WIN_CASH) * 100)}%"></i></div></button>`;
 
     // my sets
     $("#mySets").innerHTML = me.sets.length ? me.sets.map((set) => setTile(set)).join("") :
@@ -265,7 +265,7 @@
       return;
     }
     const opts = [];
-    if (c.kind === "money") opts.push({ label: `Bank £${c.value}m`, small: "Adds to your £20m target", v: () => play({ type: "bank", card: id }) });
+    if (c.kind === "money") opts.push({ label: `Bank £${c.value}m`, small: "Counts towards your £20m", v: () => play({ type: "bank", card: id }) });
     if (c.kind === "prop") {
       const g = GROUPS[c.group];
       opts.push({ label: `Place in ${g.name}`, small: groupStatus(c.group), g: g.color, v: () => play({ type: "place", card: id, group: c.group }) });
@@ -286,7 +286,7 @@
     pick(esc(c.name), "", opts, (f) => f && f(), big);
   }
   function cardText(c) {
-    if (c.kind === "money") return `<p class="sub">Bank it to build towards £20m, or keep it for buying from the market. Banked cash pays your debts first.</p>`;
+    if (c.kind === "money") return `<p class="sub">Bank it to build towards £20m. Banked cards also pay debts and market purchases.</p>`;
     if (c.kind === "prop") return `<p class="sub">${GROUPS[c.group].name}: ${GROUPS[c.group].size} cards complete it. Properties can't be banked.</p>`;
     if (c.kind === "wild") return `<p class="sub">${c.any ? "Counts as any group. It has no cash value and can't complete a development on its own." : "Counts as either group. You can move it between them on your turn."}</p>`;
     return `<p class="sub">${esc(ACTIONS[c.act].text)}</p>`;
@@ -307,7 +307,7 @@
   function actionFlow(id) {
     const c = C(id), act = c.act;
     const opps = E.opponents(S, ME).map((i) => S.players[i]);
-    const oppOpt = (p, v, right) => ({ label: esc(p.name), small: `£${E.bankTotal(p)}m banked · ${E.devCount(p)}/3 developments`, g: pcol(p.id), right, v });
+    const oppOpt = (p, v, right) => ({ label: esc(p.name), small: `£${E.cashTotal(p)}m cash · £${E.bankTotal(p)}m bank · ${E.devCount(p)}/3 developments`, g: pcol(p.id), right, v });
     const review = meP().hand.find((x) => C(x).act === "review");
     const withReview = (m, amount) => {
       if (review == null) return play(m);
@@ -390,7 +390,7 @@
 
   function oppFlow(pid) {
     const p = S.players[pid];
-    openSheet(`<h2>${esc(p.name)}</h2><p class="sub">${LEVEL_NAME[p.level]} AI · £${E.bankTotal(p)}m banked · ${E.devCount(p)}/3 developments · ${p.hand.length} cards in hand</p>
+    openSheet(`<h2>${esc(p.name)}</h2><p class="sub">${LEVEL_NAME[p.level]} AI · £${E.cashTotal(p)}m cash (£${E.bankTotal(p)}m bank) · ${E.devCount(p)}/3 developments · ${p.hand.length} cards in hand</p>
       <div class="sets">${p.sets.length ? p.sets.map((x) => setTile(x, pid)).join("") : `<div class="empty">No properties yet.</div>`}</div>
       <div class="sect">Bank</div><div class="grid">${p.bank.length ? p.bank.map((id) => cardHTML(id, { div: true, sm: true })).join("") : `<div class="empty">Empty.</div>`}</div>
       <div class="acts"><button class="btn" data-x>Close</button></div>`, (sh) => {
@@ -401,7 +401,7 @@
 
   function bankFlow() {
     const p = meP();
-    openSheet(`<h2>Your bank: £${E.bankTotal(p)}m</h2><p class="sub">You need £20m banked and 3 completed developments. Debts are paid from your bank first.</p>
+    openSheet(`<h2>Cash £${E.cashTotal(p)}m · bank £${E.bankTotal(p)}m</h2><p class="sub">Only cash cards count towards the £20m goal. Banked action cards still pay debts and market purchases, and when amounts tie they're paid out before your cash.</p>
       <div class="grid">${p.bank.length ? p.bank.map((id) => cardHTML(id, { div: true, sm: true })).join("") : `<div class="empty">Nothing banked yet.</div>`}</div>
       <div class="acts"><button class="btn" data-x>Close</button></div>`, (sh) => sh.querySelector("[data-x]").addEventListener("click", () => closeSheet()));
   }
@@ -466,8 +466,8 @@
     }
     const me = meP();
     openSheet(`<div class="win"><div class="big ${won ? "" : "lose"}">${won ? "You win" : esc(w.name) + " wins"}</div>
-      <p class="sub" style="margin-top:8px">${S.timeout ? "Turn limit reached: decided on progress." : `${esc(w.name)} finished with ${E.devCount(w)} developments and £${E.bankTotal(w)}m banked in round ${S.round}.`}</p>
-      <div class="tiles"><div class="tile"><b>${E.devCount(me)}/3</b><small>Your developments</small></div><div class="tile"><b>£${E.bankTotal(me)}m</b><small>Your bank</small></div><div class="tile"><b>${st.won}/${st.played}</b><small>Games won</small></div></div>
+      <p class="sub" style="margin-top:8px">${S.timeout ? "Turn limit reached: decided on progress." : `${esc(w.name)} finished with ${E.devCount(w)} developments and £${E.cashTotal(w)}m in cash in round ${S.round}.`}</p>
+      <div class="tiles"><div class="tile"><b>${E.devCount(me)}/3</b><small>Your developments</small></div><div class="tile"><b>£${E.cashTotal(me)}m</b><small>Your cash</small></div><div class="tile"><b>${st.won}/${st.played}</b><small>Games won</small></div></div>
       <div class="acts"><button class="btn" data-menu>Menu</button><button class="btn primary" data-again>Play again</button></div></div>`, (sh) => {
       sh.querySelector("[data-again]").addEventListener("click", () => { closeSheet(true); startGame(lastOpts, false); });
       sh.querySelector("[data-menu]").addEventListener("click", () => { closeSheet(true); showStart(); });
@@ -479,12 +479,12 @@
     const rows = GROUPS.map((g) => `<tr><td><span class="pill full" style="--g:${g.color}">${g.code}</span> ${g.name}</td><td>${g.size}</td><td>${g.rents.map((r) => "£" + r + "m").join(" / ")}</td><td>£${g.price}m</td></tr>`).join("");
     const acts = Object.entries(ACTIONS).map(([k, a]) => `<tr><td><b>${a.name}</b> ×${a.n}</td><td>${esc(a.text)}</td></tr>`).join("");
     return `<div class="rules"><h2>How to play</h2>
-      <p class="sub">Be the first to own <b>3 completed developments</b> in different groups <b>and</b> have <b>£20m banked</b> at the same time.</p>
+      <p class="sub">Be the first to own <b>3 completed developments</b> in different groups <b>and</b> have <b>£20m in cash cards</b> in your bank at the same time. Banked action cards don't count towards the £20m.</p>
       <h3>Your turn</h3><ul><li>Draw 2 cards (5 if your hand is empty).</li><li>Make up to 3 plays: bank a card, place a property, play an action, or buy from the market.</li><li>Moving a wildcard between groups is free.</li><li>End your turn with 7 cards or fewer. The first player of the game makes 2 plays on their opening turn.</li></ul>
-      <h3>Paying</h3><ul><li>Debts come out of your bank first. If your bank can't cover it, you pay the rest in property of your choice.</li><li>No change is given. If you can't cover it all, you pay everything you have.</li><li>Upgrades on a development that's broken up go to the owner's bank.</li></ul>
+      <h3>Paying</h3><ul><li>Debts come out of your bank first (action cards before cash when the amounts tie). If your bank can't cover it, you pay the rest in property of your choice.</li><li>No change is given. If you can't cover it all, you pay everything you have.</li><li>Upgrades on a development that's broken up go to the owner's bank.</li></ul>
       <h3>The market</h3><ul><li>Three street properties are for sale. Buying costs the listed price from your bank and uses a play.</li><li>Sold listings are replaced at the end of the turn. Once a round, the oldest listing is swapped for a new one.</li></ul>
       <h3>Groups</h3><div class="scroll"><table><tr><th>Group</th><th>Cards</th><th>Rent</th><th>Market</th></tr>${rows}</table></div>
-      <h3>Action cards</h3><p>Any action card can be banked for its value instead.</p><div class="scroll"><table>${acts}</table></div>
+      <h3>Action cards</h3><p>Any action card can be banked for its value instead. It then pays debts and market purchases, but doesn't count towards the £20m.</p><div class="scroll"><table>${acts}</table></div>
       <h3>Deck</h3><p>${BG.DECK_IDS.length} cards: 24 cash (£64m), 25 properties, 8 wildcards and ${BG.CARDS.filter((c) => c.kind === "action").length} actions, plus 18 market streets.</p></div>
       <div class="acts"><button class="btn" data-x>Close</button></div>`;
   }

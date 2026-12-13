@@ -9,10 +9,9 @@
   const LEVELS = {
     easy:   { lam: 0.1, mu: 0, noise: 0.55, aware: false, wilds: false, depth: 1 },
     normal: { lam: 0.5,  mu: 0.05, noise: 0.06, aware: true, wilds: true, depth: 1 },
-    shark:  { lam: 0.8,  mu: 0.15, noise: 0, aware: true, wilds: true, depth: 2, width: 10, threat: 1,
-              w: { dev: 70, cash: 20, mix: 30, inc: 0.6, part: 0.8 } },
+    shark:  { lam: 0.8,  mu: 0.15, noise: 0, aware: true, wilds: true, depth: 2, width: 10, threat: 1 },
   };
-  const W0 = { dev: 40, cash: 32, mix: 30, inc: 0.9, part: 0.8 };
+  const W0 = { dev: 40, cash: 32, mix: 30, inc: 0.9, part: 0.8, oth: 0.35 };
   AI.LEVELS = LEVELS;
   AI.rand = Math.random;
   let movedKey = null, moved = new Set();
@@ -20,7 +19,7 @@
   // ---------- evaluation ----------
   function evalP(s, p, withHand) {
     if (E.hasWon(p)) return 10000;
-    const bank = E.bankTotal(p);
+    const bank = E.cashTotal(p), other = E.bankTotal(p) - bank;
     const best = {};
     let income = 0;
     p.sets.forEach((set) => {
@@ -38,7 +37,8 @@
     const devProg = Math.min(complete, 3) + partial.slice(0, need).reduce((t, f) => t + f * f * ((LEVELS[p.level] || LEVELS.normal).w || W0).part, 0);
     const devF = devProg / 3, cashF = Math.min(bank, BG.WIN_CASH) / BG.WIN_CASH;
     const W = (LEVELS[p.level] || LEVELS.normal).w || W0;
-    let sc = W.dev * devF + W.cash * cashF + W.mix * devF * cashF + W.inc * income + Math.max(0, complete - 3) * 4 + 0.05 * Math.max(0, bank - 20);
+    // banked action cards don't count for the goal but still buy from the market and shield cash from debts
+    let sc = W.dev * devF + W.cash * cashF + W.mix * devF * cashF + W.inc * income + (W.oth != null ? W.oth : 0.35) * Math.min(other, 15) + Math.max(0, complete - 3) * 4 + 0.05 * Math.max(0, bank - 20);
     if (complete >= 3) sc += 15 * cashF;
     if (bank >= BG.WIN_CASH) sc += 15 * devF;
     if (withHand) sc += p.hand.reduce((t, id) => t + handVal(s, p, id), 0);
@@ -63,7 +63,7 @@
     // Shark weighs a rival close to winning much more heavily (attack the leader, deny the last piece).
     const opp = s.players.filter((o) => o.id !== pid).map((o) => {
       let v = evalP(s, o, false);
-      if (L.threat) { const d = E.devCount(o), cash = Math.min(E.bankTotal(o), BG.WIN_CASH) / BG.WIN_CASH; v += L.threat * (d >= 2 ? 12 * cash + (d >= 3 ? 18 : 0) : 0); }
+      if (L.threat) { const d = E.devCount(o), cash = Math.min(E.cashTotal(o), BG.WIN_CASH) / BG.WIN_CASH; v += L.threat * (d >= 2 ? 12 * cash + (d >= 3 ? 18 : 0) : 0); }
       return v;
     });
     if (opp.some((v) => v >= 10000)) return -1e6;
