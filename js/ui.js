@@ -111,7 +111,7 @@
       return `<button class="opp ${active ? "active" : ""} ${thinking ? "thinking" : ""}" data-opp="${p.id}">
         <div class="who"><span class="av" style="background:${pcol(p.id)}">${esc(p.name[0])}</span><span class="nm">${esc(p.name)}</span><span class="lv">${LEVEL_NAME[p.level]}</span></div>
         <div class="nums"><span title="Cash towards £20m"><b>£${E.cashTotal(p)}m</b><i class="u"> cash</i></span><span><b>${E.devCount(p)}</b>/3<i class="u"> dev</i></span><span>${p.hand.length} cards</span></div>
-        <div class="pills">${setPills(p)}</div></button>`;
+        <div class="pills">${setPills(p)}</div>${recentHTML(p.id)}</button>`;
     }).join("");
 
     // market
@@ -183,6 +183,31 @@
     const t = $("#toast"); t.textContent = msg; t.className = "toast on " + kind;
     clearTimeout(toastT); toastT = setTimeout(() => (t.className = "toast " + kind), 1900);
   }
+  // ---------- spotlight: shows each AI play as a big card ----------
+  let spotT = null;
+  function spotlight(pid, card, verb, detail, me) {
+    const p = S.players[pid], el = $("#spot");
+    el.innerHTML = `<div class="sp-in ${me ? "me" : ""}"><div class="sp-who"><span class="av" style="background:${pcol(pid)}">${esc(p.name[0])}</span><b>${esc(p.name)}</b><span>${esc(verb.toLowerCase())}</span></div>
+      <div class="sp-card">${cardHTML(card, { div: true })}</div><div class="sp-det">${esc(detail)}</div>${me ? `<div class="sp-tag">Targets you</div>` : ""}</div>`;
+    el.classList.remove("on"); void el.offsetWidth; el.classList.add("on");
+    clearTimeout(spotT); spotT = setTimeout(() => el.classList.remove("on"), delay(1.9));
+  }
+  function recentHTML(pid) {
+    const list = (S.recent && S.recent[pid]) || [];
+    if (!list.length) return "";
+    const chip = (x) => {
+      const c = C(x.card), me = x.targets && x.targets.includes(ME);
+      const col = c.kind === "money" ? "var(--cash)" : c.kind === "prop" ? GROUPS[c.group].color : c.kind === "wild" ? (c.any ? "var(--mute)" : GROUPS[c.groups[0]].color) : "var(--act)";
+      let t = x.verb === "Banked" ? (c.kind === "money" ? c.name : c.name + " £" + c.value + "m") : c.name;
+      if (x.verb === "Bought") t = "Bought " + t;
+      if (x.verb === "Moved") t = "Moved wild";
+      if (x.targets && x.targets.length === 1) t += " → " + (me ? "you" : S.players[x.targets[0]].name);
+      if (x.targets && x.targets.length > 1) t += " → all";
+      return `<span class="rc ${me ? "me" : ""}" style="--c:${col}" title="${esc(x.verb)}"><i></i>${x.verb === "Banked" ? "<small>bank</small> " : x.verb === "Placed" ? "<small>place</small> " : ""}${esc(t)}</span>`;
+    };
+    return `<div class="recent"><small class="rl">${S.turn === pid ? "This turn" : "Last turn"}</small>${list.map(chip).join("")}</div>`;
+  }
+
   function handleEvents() {
     for (const e of S.events) {
       if (e.type === "pay" && e.to === ME) { toast(`+£${e.amt}m from ${S.players[e.from].name}`, "cash"); beep("cash"); }
@@ -193,12 +218,21 @@
       else if (e.type === "turn" && e.p === ME && lastTurnShown !== S.turnCount) { lastTurnShown = S.turnCount; beep("turn"); }
       else if (e.type === "win") beep("win");
       else if (["bank", "place", "buy", "action"].includes(e.type)) beep("play");
+      if (e.type === "turn") { S.recent = S.recent || {}; if (e.p !== ME) S.recent[e.p] = []; }
+      if (e.type === "play" && e.p !== ME) {
+        S.recent = S.recent || {}; (S.recent[e.p] = S.recent[e.p] || []).push({ card: e.card, verb: e.verb, detail: e.detail, targets: e.targets });
+        spotlight(e.p, e.card, e.verb, e.detail, e.targets.includes(ME));
+      }
+      if (e.type === "objection" && e.p !== ME) {
+        const oc = CARDS.find((c) => c.act === "objection").id;
+        spotlight(e.p, oc, "Played", "Planning Objection: blocks the action", false);
+      }
     }
     S.events = [];
   }
 
   // ---------- game loop ----------
-  const delay = (k) => (store.get("fast", false) ? 320 : 720) * k;
+  const delay = (k) => (store.get("fast", false) ? 450 : 900) * k;
   function act(pid, m) {
     const r = E.apply(S, pid, m);
     if (!r.ok) {
@@ -220,7 +254,8 @@
       timer = setTimeout(() => act(pid, AI.respond(S, pid)), delay(0.8));
       return;
     }
-    if (S.turn !== ME) timer = setTimeout(() => act(S.turn, AI.move(S, S.turn)), delay(1));
+    // AI plays are paced so each card can be read in the spotlight
+    if (S.turn !== ME) timer = setTimeout(() => act(S.turn, AI.move(S, S.turn)), delay(1.6));
   }
   function save() { if (S && S.winner == null) store.set("save", S); else store.del("save"); }
 
@@ -391,6 +426,8 @@
   function oppFlow(pid) {
     const p = S.players[pid];
     openSheet(`<h2>${esc(p.name)}</h2><p class="sub">${LEVEL_NAME[p.level]} AI · £${E.cashTotal(p)}m cash (£${E.bankTotal(p)}m bank) · ${E.devCount(p)}/3 developments · ${p.hand.length} cards in hand</p>
+      ${((S.recent && S.recent[pid]) || []).length ? `<div class="sect">${S.turn === pid ? "This turn" : "Last turn"}</div><div class="opts">${S.recent[pid].map((x) => `<div class="opt" style="cursor:default">${cardHTML(x.card, { div: true, sm: true })}<span>${esc(x.verb)} ${esc(C(x.card).name)}<small>${esc(x.detail || "")}</small></span></div>`).join("")}</div>` : ""}
+      <div class="sect">Developments</div>
       <div class="sets">${p.sets.length ? p.sets.map((x) => setTile(x, pid)).join("") : `<div class="empty">No properties yet.</div>`}</div>
       <div class="sect">Bank</div><div class="grid">${p.bank.length ? p.bank.map((id) => cardHTML(id, { div: true, sm: true })).join("") : `<div class="empty">Empty.</div>`}</div>
       <div class="acts"><button class="btn" data-x>Close</button></div>`, (sh) => {

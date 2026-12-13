@@ -50,6 +50,8 @@
     if (s.log.length > 120) s.log.shift();
   }
   function ev(s, e) { if (!s.sim) s.events.push(e); }
+  // One "play" event per card a player plays, for the interface's spotlight and recap.
+  function played(s, pid, card, verb, detail, targets) { ev(s, { type: "play", p: pid, card, verb, detail, targets: targets || [] }); }
   E.name = (s, pid) => s.players[pid].name;
 
   // ---------- game setup ----------
@@ -233,6 +235,7 @@
       s.plays++; s.stats.bought++;
       log(s, p.name + " bought " + C(cid).name + " (" + GROUPS[C(cid).group].name + ") for £" + price + "m.", pid);
       ev(s, { type: "buy", p: pid, card: cid });
+      played(s, pid, cid, "Bought", "From the market for £" + price + "m");
       return done(s);
     }
 
@@ -244,6 +247,7 @@
       if (c.kind === "action") s.stats.banked[c.act] = (s.stats.banked[c.act] || 0) + 1;
       log(s, p.name + " banked " + (c.kind === "money" ? c.name : c.name + " as £" + c.value + "m") + ".", pid);
       ev(s, { type: "bank", p: pid, card: m.card });
+      played(s, pid, m.card, "Banked", c.kind === "money" ? "+£" + c.value + "m cash" : "As £" + c.value + "m (not cash)");
       return done(s);
     }
     if (m.type === "place") {
@@ -253,6 +257,7 @@
       takeFromHand(p, m.card); addToTable(s, p, m.card, m.group); s.plays++;
       log(s, p.name + " placed " + c.name + " in " + GROUPS[m.group].name + ".", pid);
       ev(s, { type: "place", p: pid, card: m.card });
+      { const set = E.setOf(p, m.card), g = GROUPS[m.group]; played(s, pid, m.card, "Placed", g.name + " · " + Math.min(set.cards.length, g.size) + "/" + g.size + (E.isComplete(set) ? " complete" : "")); }
       return done(s);
     }
     if (m.type === "action") return playAction(s, p, m);
@@ -271,6 +276,7 @@
     tidySet(s, p, set);
     addToTable(s, p, m.card, m.group);
     log(s, p.name + " moved a wildcard to " + GROUPS[m.group].name + ".", p.id);
+    played(s, p.id, m.card, "Moved", "Wildcard to " + GROUPS[m.group].name);
     return done(s);
   }
 
@@ -285,6 +291,7 @@
       case "loan":
         finishCard(s, p, m.card); s.plays++;
         draw(s, p, 2); log(s, p.name + " played Bridging Loan and drew 2.", pid);
+        played(s, pid, m.card, "Played", "Drew 2 cards");
         return done(s);
       case "crash":
         finishCard(s, p, m.card); s.plays++; s.discount = 2;
@@ -292,6 +299,7 @@
         s.marketDeck.push(...s.market.splice(0));
         while (s.market.length < BG.MARKET_SIZE && s.marketDeck.length) s.market.push(s.marketDeck.shift());
         log(s, p.name + " played Market Crash: new listings, £2m off this turn.", pid);
+        played(s, pid, m.card, "Played", "New market listings, £2m off this turn");
         return done(s);
       case "approval": case "penthouse": {
         const set = p.sets.find((x) => x.sid === m.sid);
@@ -300,6 +308,7 @@
         if (act === "penthouse" && set.penthouse != null) return err("Already has a Penthouse");
         takeFromHand(p, m.card); set[act] = m.card; s.plays++;
         log(s, p.name + " added " + c.name + " to " + GROUPS[set.group].name + " (rent £" + E.rentOf(set) + "m).", pid);
+        played(s, pid, m.card, "Played", "On " + GROUPS[set.group].name + ": rent now £" + E.rentOf(set) + "m");
         return done(s);
       }
       case "debt": case "tax": case "gazump": case "swap": case "compulsory": case "rentOne":
@@ -338,6 +347,7 @@
     finishCard(s, p, m.card); s.plays += cost;
     log(s, p.name + " played " + c.name + describe(s, A) + ".", pid);
     ev(s, { type: "action", p: pid, act, targets: A.targets });
+    { const d = describe(s, A).replace(/^[\s:]+/, ""); played(s, pid, m.card, "Played", d.charAt(0).toUpperCase() + d.slice(1) + (A.double ? " (Rent Review)" : ""), A.targets); }
     s.action = A;
     step(s);
     return { ok: true };
