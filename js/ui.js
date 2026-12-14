@@ -226,7 +226,7 @@
       const prev = PREV && PREV.steps.length ? `<div class="st-prev">Last turn, <b>${who(PREV.pid)}</b>: ${PREV.steps.map(shortOf).join(" · ")}</div>` : "";
       const dt = DL.drew == null ? (me ? "Make up to 3 plays, then End turn." : "Watch here: each play shows up one at a time.")
         : me ? `You drew ${plural(DL.drew, "card")}. Tap a card to play it: up to ${BG.PLAYS} plays, then End turn.` : `${esc(p.name)} drew ${plural(DL.drew, "card")} and has up to ${BG.PLAYS} plays.`;
-      body = `<div class="st-intro st-in"><span class="av big">${esc(p.name[0])}</span><div class="st-text"><div class="hl">${me ? "Your turn" : `<em>${esc(p.name)}</em>'s turn`}</div><div class="dt">${dt}</div>${prev}</div></div>`;
+      body = `<div class="st-intro st-in"><span class="av big">${esc(p.name[0])}</span><div class="st-text"><div class="hl">${me ? "Your turn" : `<em>${esc(p.name)}</em>'s turn`}</div><div class="dt">${dt}</div>${prev}</div></div>` + (me || S.winner != null ? "" : `<div class="st-own"><div class="st-ol">${esc(p.name)}'s properties</div>${p.sets.length ? `<div class="st-sets">${p.sets.map((x) => setTile(x, pid)).join("")}</div>` : `<div class="empty">None yet.</div>`}</div>`);
     } else {
       const s = DL.steps[DL.cur], tm = s.targets.includes(ME) && !me;
       body = `<div class="st-card" id="stCard">${cardHTML(s.card, { div: true })}</div>
@@ -791,13 +791,12 @@
   }
   function showMenu() {
     const sp = speedKey(), order = ["slow", "normal", "fast"];
-    openSheet(`<h2>Menu</h2><div class="opts">
-      <button class="opt top" data-a="rules">How to play<small>The table, your turn, paying and blocking, with screenshots</small></button>
-      <button class="opt top" data-a="cards">Card glossary<small>Every card and what it does</small></button>
-      <button class="opt" data-a="resume">Resume</button>
-      <button class="opt" data-a="speed">Game speed<small>How long each AI play stays on screen</small><span class="r">${SPEED_NAME[sp]}</span></button>
-      <button class="opt" data-a="pause">${paused ? "Resume AI play" : "Pause AI play"}<small>Step through AI turns one play at a time with Next</small></button>
-      <button class="opt" data-a="quit">Leave game<small>Your game is saved. Continue it from the start screen.</small></button></div>`, (sh) => {
+    openSheet(`<h2>Menu</h2><p class="sub">Your game is saved as you play. Quit any time and pick Continue game on the main menu to carry on.</p><div class="opts">
+      <button class="opt top" data-a="rules"><span>How to play<small>The screen, your turn, paying and blocking, with screenshots</small></span></button>
+      <button class="opt top" data-a="cards"><span>Card glossary<small>Every card and what it does</small></span></button>
+      <button class="opt" data-a="speed"><span>Game speed<small>How long each AI play stays on screen</small></span><span class="r">${SPEED_NAME[sp]}</span></button>
+      <button class="opt" data-a="pause"><span>${paused ? "Resume AI play" : "Pause AI play"}<small>Step through AI turns one play at a time with Next</small></span></button></div>
+      <div class="acts"><button class="btn" data-a="resume">Resume</button><button class="btn primary" data-a="quit">Quit to menu</button></div>`, (sh) => {
       sh.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => {
         const a = b.dataset.a;
         if (a === "resume") closeSheet();
@@ -865,6 +864,7 @@
   $("#opps").addEventListener("click", (e) => { const b = e.target.closest("[data-opp]"); if (b) oppFlow(+b.dataset.opp); });
   $("#goals").addEventListener("click", (e) => { if (e.target.closest("#gBank")) bankFlow(); else if (e.target.closest("#gDev")) showRules(); });
   $("#stage").addEventListener("click", (e) => {
+    const st = e.target.closest(".set"); if (st && S) return setFlow(+st.dataset.sid, +st.dataset.owner);
     const b = e.target.closest("[data-st]"); if (!b || !S) return;
     if (b.dataset.st === "pause") setPaused(!paused);
     if (b.dataset.st === "next") aiStep();

@@ -39,6 +39,7 @@ svg { display: block; }
 .icon:hover { background: var(--s2); color: var(--ink); }
 .icon svg, .hbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .icon.muted .wave { opacity: 0; }
+.icon.lab { width: auto; gap: 6px; padding: 0 12px 0 10px; display: inline-flex; align-items: center; font-weight: 800; font-size: 13px; color: var(--ink); background: var(--s1); }
 .link { color: var(--mute); text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
 
 /* ---------- start screen ---------- */
@@ -136,6 +137,12 @@ svg { display: block; }
 .st-intro { display: flex; align-items: center; gap: 16px; }
 .st-intro .big { width: 64px; height: 64px; font-size: 26px; }
 .st-prev { font-size: 13px; color: var(--mute); }
+.st-body:has(.st-own) { flex-direction: column; align-items: stretch; justify-content: center; }
+.st-own { display: grid; gap: 8px; }
+.st-ol { font-size: 12px; font-weight: 800; color: var(--mute); text-transform: uppercase; letter-spacing: .06em; }
+.st-sets { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-sets .set { min-width: 0; flex: 0 1 auto; }
+.st-sets .set .cards { max-width: 220px; white-space: normal; }
 .st-prev b { color: var(--ink); }
 .st-steps { flex: none; list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .st-steps::-webkit-scrollbar { display: none; }
@@ -383,6 +390,12 @@ button.card:hover { transform: translateY(-6px); }
   .st-text .dt { font-size: 13px; }
   .st-text .res span { font-size: 13px; }
   .st-intro .big { width: 48px; height: 48px; font-size: 20px; }
+  .st-body:has(.st-own) .st-intro .big { display: none; }
+  .st-body:has(.st-own) { gap: 10px; }
+  .st-sets { gap: 6px; }
+  .st-sets .set { padding: 6px 9px; gap: 3px; border-radius: 11px; }
+  .st-sets .set .sh { font-size: 12px; }
+  .st-sets .set .cards { font-size: 11px; max-width: 150px; }
   .goal { padding: 7px 10px; }
   .goal .gt b { font-size: 15px; }
   .goal .gt small { font-size: 11px; }
