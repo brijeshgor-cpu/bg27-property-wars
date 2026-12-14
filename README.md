@@ -1,6 +1,6 @@
 # BG27 Property Wars
 
-A London property trading card game for one player against 1–4 AI opponents. It's inspired by fast "deal" card games,
+A London property trading card game for one player against 1–3 AI opponents. It's inspired by fast "deal" card games,
 with its own deck, rules and look. Win by owning **3 completed developments** and having **£20m in cash cards** banked at the same time.
 
 - **Play:** open `index.html` through any static server (`python3 -m http.server`), or host the folder as-is.

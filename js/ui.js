@@ -12,7 +12,8 @@
     del(k) { try { localStorage.removeItem("bg27." + k); } catch (e) {} },
   };
 
-  const AI_NAMES = ["Ava", "Kofi", "Priya", "Hugo"];
+  const AI_NAMES = ["Ava", "Kofi", "Priya"];
+  const MAX_AI = 3;
   const COLORS = ["#FF5A5F", "#4FC3F7", "#FFC145", "#3DDC97", "#B18CFF"];
   const LEVEL_NAME = { easy: "Easy", normal: "Normal", shark: "Shark" };
 
@@ -826,7 +827,7 @@
   }
   function startGame(opts, daily) {
     lastOpts = opts;
-    const n = +opts.opps;
+    const n = Math.max(1, Math.min(MAX_AI, +opts.opps || 3));
     const seed = daily ? E.seedFrom("bg27-" + todayStr()) : (Math.random() * 2 ** 32) >>> 0;
     const players = [{ name: opts.name || "You", ai: false }].concat(AI_NAMES.slice(0, n).map((nm) => ({ name: nm, ai: true, level: opts.level })));
     const first = seed % (n + 1);
@@ -880,7 +881,7 @@
   const su = store.get("setup", null);
   if (su) {
     $("#fName").value = su.name || "You";
-    document.querySelectorAll("#fOpps button").forEach((b) => b.classList.toggle("on", b.dataset.v === String(su.opps)));
+    document.querySelectorAll("#fOpps button").forEach((b) => b.classList.toggle("on", b.dataset.v === String(Math.min(MAX_AI, +su.opps || 3))));
     document.querySelectorAll("#fLevel button").forEach((b) => b.classList.toggle("on", b.dataset.v === su.level));
   }
   showStart();

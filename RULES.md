@@ -6,7 +6,7 @@ Banked action cards don't count towards the £20m, but they still pay debts.
 The game checks after every play, so you can win in the middle of someone else's action (e.g. when rent is paid to you).
 
 ## Setup
-You play against 1–4 AI opponents. Everyone is dealt 5 cards and a random player goes first. On the opening turn of
+You play against 1–3 AI opponents. Everyone is dealt 5 cards and a random player goes first. On the opening turn of
 the game, the first player draws 1 card instead of 2 and makes 2 plays instead of 3.
 
 ## Your turn
