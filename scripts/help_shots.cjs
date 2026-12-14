@@ -30,7 +30,7 @@ function stage(opts) {
   P[1].sets = [set(4, ["Battersea", "Vauxhall"]), set(1, ["Bethnal Green"])];
   P[1].bank = [cash(4), cash(1)];
   P[1].hand = [act("loan"), act("objection"), cash(2), act("debt")];
-  if (P[2]) { P[2].sets = [set(6, ["Soho", "Covent Garden", "Marylebone"]), set(8, ["Belgravia"])]; P[2].bank = [cash(5), cash(3), cash(1)]; P[2].hand = [act("loan"), cash(2), act("swap")]; }
+  if (P[2]) { P[2].sets = [set(6, ["Soho", "Covent Garden", "Marylebone"]), set(7, ["Belgravia"])]; P[2].bank = [cash(5), cash(3), cash(1)]; P[2].hand = [act("loan"), cash(2), act("swap")]; }
   if (P[3]) { P[3].sets = [set(2, ["Camden", "Islington"]), set(5, ["Shoreditch"])]; P[3].bank = [cash(4), cash(2)]; P[3].hand = [act("loan"), act("service"), cash(1), act("approval"), act("rentOne")]; }
   S.nextSid = sid;
   S.deck = S.deck.filter((x) => !S._used.has(x));

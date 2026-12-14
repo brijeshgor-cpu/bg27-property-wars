@@ -140,7 +140,7 @@
         switch (c.act) {
           case "loan": case "service": out.push({ type: "action", card: id }); break;
           case "approval": case "penthouse":
-            p.sets.filter((x) => E.isComplete(x) && (c.act === "approval" ? x.approval == null : x.penthouse == null))
+            p.sets.filter((x) => E.buildable(x) && (c.act === "approval" ? x.approval == null : x.approval != null && x.penthouse == null))
               .forEach((x) => out.push({ type: "action", card: id, sid: x.sid }));
             break;
           case "debt": opps.forEach((t) => out.push({ type: "action", card: id, target: t })); break;

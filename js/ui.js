@@ -512,7 +512,7 @@
   }
   function whyNot(act) {
     return { gazump: "No one has a property outside a completed development", swap: "You both need a property outside a completed development",
-      compulsory: "No one has a completed development", rentOne: "You need a property first", approval: "You need a completed development", penthouse: "You need a completed development with Planning Approval and no Penthouse" }[act] || (ACTIONS[act] && ACTIONS[act].rent === "all" ? "You need a property in one of these groups" : "Not playable now");
+      compulsory: "No one has a completed development", rentOne: "You need a property first", approval: "You need a completed development (not Transport or Utilities)", penthouse: "You need a completed development with Planning Approval and no Penthouse" }[act] || (ACTIONS[act] && ACTIONS[act].rent === "all" ? "You need a property in one of these groups" : "Not playable now");
   }
 
   function actionFlow(id) {
@@ -561,7 +561,7 @@
         return pick("Take which development?", "", o, (v) => play({ type: "action", card: id, target: v.t, sid: v.sid }));
       }
       case "approval": case "penthouse": {
-        const sets = meP().sets.filter((x) => E.isComplete(x) && (act === "approval" ? x.approval == null : x.approval != null && x.penthouse == null));
+        const sets = meP().sets.filter((x) => E.buildable(x) && (act === "approval" ? x.approval == null : x.approval != null && x.penthouse == null));
         return pick(`Add ${esc(c.name)} to…`, `Rent rises by £${act === "approval" ? BG.APPROVAL_RENT : BG.PENTHOUSE_RENT}m.`,
           sets.map((x) => ({ label: GROUPS[x.group].name, g: GROUPS[x.group].color, right: `£${E.rentOf(x)}m → £${E.rentOf(x) + (act === "approval" ? BG.APPROVAL_RENT : BG.PENTHOUSE_RENT)}m`, v: x.sid })),
           (sid) => play({ type: "action", card: id, sid }));
@@ -691,15 +691,15 @@
     compulsory: "The biggest swing in the game: one card moves a whole development, upgrades included. Check who might still hold an Objection.",
     debt: "Aim at whoever has the most cash: debts come out of the bank first.",
     service: "Best when everyone has something in the bank.",
-    rentA: "Southside is the quickest set to finish; Prime has the biggest rents. Add a Rent Review to double it.",
-    rentB: "Cheap groups, but it charges every player. Add a Rent Review to double it.",
-    rentC: "Docklands and Riverside rents climb fast once complete. Add a Rent Review to double it.",
-    rentD: "Tech City and West End reach £6m–£7m when complete. Add a Rent Review to double it.",
-    rentE: "Royal Borough reaches £8m when complete. Add a Rent Review to double it.",
+    rentA: "Southside is a quick two-card set; East End is cheap but charges everyone. Add a Rent Review to double it.",
+    rentB: "Docklands reaches £5m when complete. Add a Rent Review to double it.",
+    rentC: "Riverside and Tech City both reach £6m when complete. Add a Rent Review to double it.",
+    rentD: "The big one: West End reaches £7m and Prime £8m. Add a Rent Review to double it.",
+    rentE: "Transport reaches £4m with all four stations; Utilities £2m. Add a Rent Review to double it.",
     rentOne: "Works with any of your sets. Choose the player with the most cash.",
     review: "It costs an extra play, so play the rent card with plays to spare. Pair it with rent on a completed or upgraded development.",
     loan: "Play it early in your turn so you have more cards to choose from.",
-    approval: "+£3m rent on a completed development. If the set is broken up, the card goes back to the owner's bank.",
+    approval: "+£3m rent on a completed development (not Transport or Utilities). If the set is broken up, the card goes back to the owner's bank.",
     penthouse: "+£4m rent on a completed development. Stacks with Planning Approval for +£7m.",
   };
   const BLOCKABLE = new Set(["gazump", "swap", "compulsory", "debt", "service", "rentA", "rentB", "rentC", "rentD", "rentE", "rentOne"]);
@@ -713,9 +713,9 @@
   const keys = (list) => `<ol class="keys">${list.map((t, i) => `<li><span>${i + 1}</span><div>${t}</div></li>`).join("")}</ol>`;
   function helpCards() {
     const basics = [
-      glossRow(firstCard((c) => c.kind === "money" && c.value === 5), "Cash", [["24 cards"], ["£1m–£5m"]], "Bank it. Cash cards are the only cards that count towards your £20m goal. Banked cards pay your debts.", "Bank cash early: debts come out of your bank first, so a bigger bank also protects your properties."),
-      glossRow(firstCard((c) => c.kind === "prop" && c.group === 6), "Property", [["25 cards"], ["9 groups"]], "Place it in front of you to build a development. A group's card count completes it. Properties can't be banked; their value is used only when you pay in property.", "Collect the groups you can finish soonest. Two-card groups (Southside, Prime) complete fastest."),
-      glossRow(firstCard((c) => c.kind === "wild" && !c.any), "Wildcard", [["6 cards"]], "Counts as either of its two groups. You can move it between them on your turn for free.", "Keep it flexible: move it to whichever set it completes."),
+      glossRow(firstCard((c) => c.kind === "money" && c.value === 5), "Cash", [["20 cards"], ["£1m–£10m"]], "Bank it. Cash cards are the only cards that count towards your £20m goal. Banked cards pay your debts.", "Bank cash early: debts come out of your bank first, so a bigger bank also protects your properties."),
+      glossRow(firstCard((c) => c.kind === "prop" && c.group === 6), "Property", [["28 cards"], ["10 groups"]], "Place it in front of you to build a development. A group's card count completes it. Properties can't be banked; their value is used only when you pay in property.", "Collect the groups you can finish soonest. Two-card groups (Southside, Prime, Utilities) complete fastest."),
+      glossRow(firstCard((c) => c.kind === "wild" && !c.any), "Wildcard", [["9 cards"]], "Counts as either of its two groups. You can move it between them on your turn for free.", "Keep it flexible: move it to whichever set it completes."),
       glossRow(firstCard((c) => c.any), "Any group wildcard", [["2 cards"], ["£0m"]], "Counts as any group, but has no cash value and can't complete a development on its own.", "Use it to finish a set you're one card short of."),
     ].join("");
     const CAT_SHOT = {
@@ -757,7 +757,7 @@
       ${fig("pay", "When your bank runs out you choose which properties to pay with.", "Paying in property")}
       <h3>Blocking</h3><ul><li>When someone targets you and you hold a Planning Objection, you're asked whether to block. They can answer with their own, and so on.</li></ul>
       ${fig("block", "", "The Block it? prompt")}
-      <p class="note">${BG.DECK_IDS.length} cards: 24 cash (£64m), 25 properties, 8 wildcards and ${CARDS.filter((c) => c.kind === "action").length} actions. The Card glossary lists them all.</p>`;
+      <p class="note">${(() => { const n = (k) => CARDS.filter((c) => c.kind === k).length; return `${BG.DECK_IDS.length} cards: ${n("money")} cash (£${CARDS.filter((c) => c.kind === "money").reduce((t, c) => t + c.value, 0)}m), ${n("prop")} properties, ${n("wild")} wildcards and ${n("action")} actions`; })()}. The Card glossary lists them all.</p>`;
   }
   function helpGroups() {
     return `<p class="sub">Rent shown for 1, 2 and 3 cards. A completed development can also take Planning Approval (+£3m) and a Penthouse (+£4m).</p>` +
@@ -820,7 +820,7 @@
   function showStart() {
     $("#game").classList.add("hidden"); $("#start").classList.remove("hidden");
     const saved = store.get("save", null);
-    $("#btnContinue").classList.toggle("hidden", !(saved && saved.v === 3 && saved.winner == null));
+    $("#btnContinue").classList.toggle("hidden", !(saved && saved.v === 4 && saved.winner == null));
     const st = store.get("stats", null);
     $("#statsLine").textContent = st && st.played ? `${st.won} wins from ${st.played} games${st.best ? ` · fastest win: round ${st.best}` : ""}${st.bestStreak > 1 ? ` · best streak ${st.bestStreak}` : ""}` : "";
   }
@@ -849,7 +849,7 @@
   $("#btnDaily").addEventListener("click", () => startGame(readSetup(), true));
   $("#btnContinue").addEventListener("click", () => {
     const saved = store.get("save", null);
-    if (!saved || saved.v !== 3) return;
+    if (!saved || saved.v !== 4) return;
     S = saved; S.events = []; winShown = false; seenHand = new Set(); lastTurnShown = S.turnCount; DL = null; PREV = null; LAST = {}; paused = false;
     clearTimeout(timer); clearFx();
     lastOpts = { opps: S.players.length - 1, level: S.players[1].level, name: S.players[0].name };

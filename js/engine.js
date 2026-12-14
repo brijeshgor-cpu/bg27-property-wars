@@ -36,6 +36,7 @@
     return r;
   };
   E.completeGroups = (p) => new Set(p.sets.filter(E.isComplete).map((s) => s.group));
+  E.buildable = (set) => E.isComplete(set) && !GROUPS[set.group].noBuild;
   E.devCount = (p) => E.completeGroups(p).size;
   E.hasWon = (p) => E.devCount(p) >= BG.WIN_SETS && E.cashTotal(p) >= BG.WIN_CASH;
   E.tableCards = (p) => p.sets.flatMap((s) => s.cards);
@@ -57,7 +58,7 @@
   // ---------- game setup ----------
   E.newGame = function (opts) {
     const s = {
-      v: 3, seed: opts.seed >>> 0, rng: opts.seed >>> 0,
+      v: 4, seed: opts.seed >>> 0, rng: opts.seed >>> 0,
       players: opts.players.map((p, i) => ({ id: i, name: p.name, ai: !!p.ai, level: p.level || "normal", hand: [], bank: [], sets: [] })),
       deck: BG.DECK_IDS.slice(), discard: [],
       turn: 0, plays: 0, phase: "play", action: null, prompt: null, winner: null, timeout: false,
@@ -202,8 +203,8 @@
       case "swap": return E.stealable(p).length > 0 && opps.some((o) => E.stealable(o).length);
       case "compulsory": return opps.some((o) => o.sets.some(E.isComplete));
       case "review": return false;
-      case "approval": return p.sets.some((x) => E.isComplete(x) && x.approval == null);
-      case "penthouse": return p.sets.some((x) => E.isComplete(x) && x.approval != null && x.penthouse == null);
+      case "approval": return p.sets.some((x) => E.buildable(x) && x.approval == null);
+      case "penthouse": return p.sets.some((x) => E.buildable(x) && x.approval != null && x.penthouse == null);
       default: return E.isRent(act) ? E.rentGroups(s, pid, act).length > 0 : true;
     }
   };
@@ -280,6 +281,7 @@
       case "approval": case "penthouse": {
         const set = p.sets.find((x) => x.sid === m.sid);
         if (!set || !E.isComplete(set)) return err("Pick a completed development");
+        if (!E.buildable(set)) return err("Transport and Utilities can't be upgraded");
         if (act === "approval" && set.approval != null) return err("Already approved");
         if (act === "penthouse" && (set.approval == null || set.penthouse != null)) return err("Needs Planning Approval first");
         takeFromHand(p, m.card); set[act] = m.card; s.plays++;

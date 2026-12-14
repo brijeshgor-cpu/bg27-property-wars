@@ -26,28 +26,30 @@ the game, the first player draws 1 card instead of 2 and makes 2 plays instead o
 - If a development is broken up, its upgrades go to the owner's bank.
 
 ## Groups
-| Group | Districts | Cards | Rent (1 / 2 / 3) | Card value |
+| Group | Districts | Cards | Rent (1 / 2 / 3 / 4) | Card value |
 |---|---|---|---|---|
 | Southside | Peckham, Brixton | 2 | £1m / £2m | £1m |
 | East End | Hackney, Bethnal Green, Walthamstow | 3 | £1m / £2m / £3m | £1m |
 | Northside | Camden, Islington, Highbury | 3 | £1m / £2m / £4m | £2m |
 | Docklands | Canary Wharf, Royal Docks, Greenwich | 3 | £1m / £3m / £5m | £2m |
 | Riverside | Battersea, Nine Elms, Vauxhall | 3 | £2m / £3m / £6m | £3m |
-| Tech City | Shoreditch, Old Street, King's Cross | 3 | £2m / £4m / £6m | £3m |
-| West End | Soho, Covent Garden, Marylebone | 3 | £2m / £4m / £7m | £3m |
-| Royal Borough | Kensington, Chelsea, Knightsbridge | 3 | £3m / £5m / £8m | £4m |
-| Prime | Belgravia, St James's | 2 | £4m / £8m | £4m |
+| Tech City | Shoreditch, Old Street, Hoxton | 3 | £2m / £4m / £6m | £3m |
+| West End | Soho, Covent Garden, Marylebone | 3 | £2m / £4m / £7m | £4m |
+| Prime | Belgravia, Knightsbridge | 2 | £3m / £8m | £4m |
+| Transport | King's Cross, Paddington, Waterloo, Liverpool Street | 4 | £1m / £2m / £3m / £4m | £2m |
+| Utilities | Waterworks, Power Station | 2 | £1m / £2m | £2m |
 
 Upgrades on a completed development: Planning Approval +£3m rent, then a Penthouse +£4m (only on a development that
-already has Planning Approval). Each development can hold one of each.
+already has Planning Approval). Each development can hold one of each. Transport and Utilities can't be upgraded.
+BG27 uses its own colours for the groups and cash values.
 
-## Deck (104 cards)
-- **Cash (24 cards, £64m):** £1m ×6, £2m ×6, £3m ×5, £4m ×4, £5m ×3.
-- **Properties (25):** the districts above.
-- **Wildcards (8):** SS/EE, NS/DL, DL/RS, RS/TC, WE/RB, RB/PR (each worth the higher group's card value), and Any group ×2
-  (no cash value; can't complete a development on its own).
-- **Actions (47):** the same counts, values and effects as the classic property-dealing card game, with BG27's own names
-  and wording.
+## Deck (106 cards)
+- **Cash (20 cards, £57m):** £1m ×6, £2m ×5, £3m ×3, £4m ×3, £5m ×2, £10m ×1.
+- **Properties (28):** the districts above.
+- **Wildcards (11):** NS/DL ×2 (£2m), SS/EE (£1m), EE/LT (£4m), PR/WE (£4m), LT/WE (£4m), RS/TC ×2 (£3m), UT/LT (£2m),
+  and Any group ×2 (no cash value; can't complete a development on its own).
+- **Actions (47, including 13 rent cards):** the same counts, values and effects as the classic property-dealing card
+  game, with BG27's own names and wording.
 
 | Card | Copies | Value | Effect |
 |---|---|---|---|
@@ -57,12 +59,12 @@ already has Planning Approval). Each development can hold one of each.
 | Compulsory Purchase | 2 | £5m | Take a completed development, with its upgrades. |
 | Bailiff Notice | 3 | £3m | One player pays you £5m. |
 | Service Charge | 3 | £2m | Every other player pays you £2m. |
-| Rent Day (5 kinds) | 2 each | £1m | Everyone pays rent for one of your sets in the card's two groups: SS/PR, EE/NS, DL/RS, TC/WE, RB/SS. |
+| Rent Day (5 kinds) | 2 each | £1m | Everyone pays rent for one of your sets in the card's two groups: SS/EE, NS/DL, RS/TC, WE/PR, LT/UT. |
 | Rent Notice | 3 | £3m | One player pays rent for any one of your sets. |
 | Rent Review | 2 | £1m | Play with a rent card to double it. It uses a play of its own. |
 | Bridging Loan | 10 | £1m | Draw 2 cards. |
-| Planning Approval | 3 | £3m | +£3m rent on a completed development. |
-| Penthouse | 2 | £4m | +£4m rent on a completed development that has Planning Approval. |
+| Planning Approval | 3 | £3m | +£3m rent on a completed development (not Transport or Utilities). |
+| Penthouse | 2 | £4m | +£4m rent on a completed development that has Planning Approval (not Transport or Utilities). |
 
 ## Safety rule
 If nobody has won after 400 turns, the player with the most developments (then the most cash) wins. Simulations have

@@ -212,12 +212,12 @@ button.card:hover { transform: translateY(-6px); }
 .card.prop { --cc: var(--g); }
 .card.wild, .card.action.k-rent2 { --cc: var(--g); background: linear-gradient(135deg, var(--g) 50%, var(--g2) 50%); }
 .card.anyw { --cc: #2A2E37; --tx: var(--ink); }
-.card.anyw .band { background: conic-gradient(from 90deg, #B07A52, #7DB9E3, #D873AE, #F08F3C, #EF5350, #E9C64A, #3DB884, #5E80FA, #C9CFD8, #B07A52); color: var(--dark); }
+.card.anyw .band { background: linear-gradient(90deg, #2EC4B6, #A6D94B, #FF7A59, #4FC3F7, #A07CFF, #FF5CA8, #F5B83D, #E5484D, #8A9BB0, #C8A27A); color: var(--dark); }
 .card.anyw .rents { display: none; }
 .card.money { --cc: var(--m); align-items: center; justify-content: center; gap: 0; }
 .card.money .big { font-size: 32px; font-weight: 800; letter-spacing: -.03em; }
 .card.money .cg { padding: 0; font-size: 12px; }
-.card.m1 { --m: #4FC3F7; } .card.m2 { --m: #9C8CFF; } .card.m3 { --m: #3DDC97; } .card.m4 { --m: #FF8FC4; } .card.m5 { --m: #FFC145; }
+.card.m1 { --m: #4FC3F7; } .card.m2 { --m: #9C8CFF; } .card.m3 { --m: #3DDC97; } .card.m4 { --m: #FF8FC4; } .card.m5 { --m: #FFC145; } .card.m10 { --m: #F4F5F7; } .card.m10 .big { font-size: 27px; } .card.sm.m10 .big { font-size: 20px; }
 .card.action { --cc: var(--act, #9C8CFF); }
 .card.action .glyph { width: 30px; height: 30px; margin: 6px 9px 2px; }
 .card.action .glyph svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
