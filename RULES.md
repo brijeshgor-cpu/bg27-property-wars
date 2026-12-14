@@ -70,3 +70,15 @@ BG27 uses its own colours for the groups and cash values.
 ## Safety rule
 If nobody has won after 400 turns, the player with the most developments (then the most cash) wins. Simulations have
 never reached it.
+
+## Danger warnings
+- An opponent's chip shows how far they are from winning. **Amber** (getting close): one development or £10m away, or
+  one of the two conditions already met. **Red** (close to winning): all three developments and £6m or less to go;
+  £20m and one development to go; or one development a card away and £4m or less to go.
+- A pop-up says when an opponent first turns red. At the start of your turn the play panel lists who's close and which
+  cards in your hand could slow them down (Compulsory Purchase, Gazump or Land Swap, Bailiff Notice, rent, Planning Objection).
+
+## Offline
+- After the first visit the game works without a connection (a service worker keeps a copy). Updates arrive the next
+  time it opens online.
+

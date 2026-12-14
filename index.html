@@ -127,5 +127,9 @@
 <script src="js/engine.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/ui.js"></script>
+<script>
+// Offline: register the service worker where it's allowed (the live site; it's skipped in previews that block it).
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) { addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {})); }
+</script>
 </body>
 </html>

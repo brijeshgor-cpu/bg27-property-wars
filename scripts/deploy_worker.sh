@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
 import json
-files = {"/index.html": ("index.html", "text/html; charset=utf-8"), "/css/style.css": ("css/style.css", "text/css; charset=utf-8"), "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json")}
+files = {"/index.html": ("index.html", "text/html; charset=utf-8"), "/css/style.css": ("css/style.css", "text/css; charset=utf-8"), "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"), "/sw.js": ("sw.js", "application/javascript; charset=utf-8")}
 for f in ["cards", "engine", "ai", "ui"]:
     files[f"/js/{f}.js"] = (f"js/{f}.js", "application/javascript; charset=utf-8")
 m = {k: [open(p).read(), t] for k, (p, t) in files.items()}

@@ -114,12 +114,50 @@
       return `<span class="sb" style="--g:${g.color}" title="${g.name} ${n}/${g.size}">${Array.from({ length: g.size }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
     }).join("");
   }
+  // ---------- danger warnings ----------
+  // How close a player is to winning: developments and cash still needed, and sets one card from complete.
+  // Red: about to win (no developments left to get and £6m or less, or one development left and already £20m, or one
+  // development a card away and £4m or less). Amber: one development or £10m away, or one condition already met.
+  function danger(p) {
+    const dev = E.devCount(p), cash = E.cashTotal(p), done = E.completeGroups(p);
+    const dn = Math.max(0, BG.WIN_SETS - dev), cn = Math.max(0, BG.WIN_CASH - cash);
+    const near = p.sets.filter((x) => !E.isComplete(x) && !done.has(x.group) && x.cards.length >= GROUPS[x.group].size - 1).length;
+    let lv = "";
+    if ((dn === 0 && cn <= 6) || (dn === 1 && cn === 0) || (dn === 1 && near > 0 && cn <= 4)) lv = "r";
+    else if ((dn <= 1 && cn <= 10) || dn === 0 || cn === 0) lv = "a";
+    const short = dn && cn ? `${dn} dev + £${cn}m` : dn ? `${dn} dev to win` : `£${cn}m to win`;
+    const need = [dn ? plural(dn, "development") : "", cn ? `£${cn}m more cash` : ""].filter(Boolean).join(" and ");
+    const nearTxt = dn && near ? ` (${near === 1 ? "one set is" : near + " sets are"} a card from complete)` : "";
+    return { lv, dn, cn, near, short, long: `${esc(p.name)} needs ${need} to win${nearTxt}.` };
+  }
+  // What in your hand could slow them down.
+  function counters(p, d) {
+    const hand = meP().hand.map((id) => C(id)).filter((c) => c.kind === "action" && (c.act === "objection" || E.actionPlayable(S, ME, c.act))), has = (a) => hand.find((c) => c.act === a);
+    const out = [];
+    if (d.dn < BG.WIN_SETS && has("compulsory")) out.push(`<b>${esc(has("compulsory").name)}</b> takes one of their developments`);
+    if (d.near && (has("gazump") || has("swap"))) out.push(`<b>${esc((has("gazump") || has("swap")).name)}</b> takes a card from the set they're about to finish`);
+    if (d.cn <= 10 && E.bankTotal(p) > 0) {
+      if (has("debt")) out.push(`<b>${esc(has("debt").name)}</b> takes £5m from their bank`);
+      const rent = hand.find((c) => ACTIONS[c.act].rent);
+      if (rent) out.push(`<b>${esc(rent.name)}</b> makes them pay from their bank`);
+    }
+    if (has("objection")) out.push(`keep <b>${esc(has("objection").name)}</b> to block their next attack`);
+    return out;
+  }
+  const DG_SEEN = {};
+  function dangerAlerts() {
+    S.players.slice(1).forEach((p) => {
+      const d = danger(p), was = DG_SEEN[p.id];
+      if (d.lv === "r" && was !== "r" && S.winner == null) { toast(`Watch out: ${p.name} is close to winning (${d.short.replace(" to win", "")})`, "bad"); pulse(p.id, "hit"); }
+      DG_SEEN[p.id] = d.lv;
+    });
+  }
   function oppHTML(p) {
     const active = S.winner == null && shownTurn() === p.id, resp = isResponding(p.id);
     return `<button class="opp ${active ? "active" : ""} ${resp ? "responding" : ""}" data-seat="${p.id}" data-opp="${p.id}" style="--pc:${pcol(p.id)}">
       <div class="o1"><span class="av">${esc(p.name[0])}</span><b>${esc(p.name)}</b><span class="ol ${resp ? "dec" : ""}">${active ? "Playing" : resp ? "Deciding" : LEVEL_NAME[p.level]}</span></div>
       <div class="o2"><span class="oc"><b>£${E.cashTotal(p)}m</b> <i>cash</i></span><span><b>${E.devCount(p)}</b>/3 <i>dev</i></span><span class="oh">${plural(p.hand.length, "card")}</span></div>
-      <div class="sbars">${setBars(p)}</div></button>`;
+      <div class="sbars">${setBars(p)}</div>${(() => { const d = danger(p); return d.lv && S.winner == null ? `<div class="dg ${d.lv}" title="${d.long}"><svg viewBox="0 0 24 24"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg>${d.short}</div>` : ""; })()}</button>`;
   }
   function goalsHTML() {
     const me = S.players[ME], dev = E.devCount(me), bank = E.bankTotal(me), cash = E.cashTotal(me);
@@ -148,6 +186,7 @@
     $("#handbar").classList.toggle("myturn", mine && S.winner == null);
     setHTML($("#plays"), mine && S.winner == null ? [0, 1, 2].map((i) => `<i class="${i < used ? "used" : ""}"></i>`).join("") + `<span>&nbsp;${BG.PLAYS - used} ${BG.PLAYS - used === 1 ? "play" : "plays"} left</span>` : `<span>Your hand · ${me.hand.length}</span>`);
     setHTML($("#hint"), hint());
+    dangerAlerts();
     const pb = $("#btnPause"); pb.classList.toggle("on", paused); pb.setAttribute("aria-label", paused ? "Paused: tap to resume" : "Pause");
     $("#btnEnd").disabled = !(mine && !S.prompt && !S.action && S.winner == null);
     $("#btnEnd").classList.toggle("primary", mine && !S.prompt);
@@ -225,11 +264,13 @@
       <div class="pips">${[0, 1, 2].map((i) => `<i class="${i < used ? "on" : ""}"></i>`).join("")}</div>
       ${ai ? `<div class="ctl">${paused ? `<button class="btn sm" data-st="next">Next</button>` : ""}<button class="btn sm ${paused ? "on" : ""}" data-st="pause">${paused ? "Resume" : "Pause"}</button></div>` : ""}`);
     let body;
+    const warn = me && S.winner == null ? S.players.slice(1).map((o) => [o, danger(o)]).filter(([, d]) => d.lv).sort((a, b) => (a[1].lv === "r" ? 0 : 1) - (b[1].lv === "r" ? 0 : 1)) : [];
+    const warnHTML = warn.length ? `<div class="st-dg">${warn.map(([o, d]) => { const c = d.lv === "r" ? counters(o, d) : []; return `<div class="dgl ${d.lv}"><b>${d.lv === "r" ? "Close to winning" : "Getting close"}</b> ${d.long}${c.length ? ` <span>In your hand: ${c.join(" · ")}.</span>` : ""}</div>`; }).join("")}</div>` : "";
     if (DL.cur == null) {
       const prev = PREV && PREV.steps.length ? `<div class="st-prev">Last turn, <b>${who(PREV.pid)}</b>: ${PREV.steps.map(shortOf).join(" · ")}</div>` : "";
       const dt = DL.drew == null ? (me ? "Make up to 3 plays, then End turn." : "Watch here: each play shows up one at a time.")
         : me ? `You drew ${plural(DL.drew, "card")}. Tap a card to play it: up to ${BG.PLAYS} plays, then End turn.` : `${esc(p.name)} drew ${plural(DL.drew, "card")} and has up to ${BG.PLAYS} plays.`;
-      body = `<div class="st-intro st-in"><span class="av big">${esc(p.name[0])}</span><div class="st-text"><div class="hl">${me ? "Your turn" : `<em>${esc(p.name)}</em>'s turn`}</div><div class="dt">${dt}</div>${prev}</div></div>` + (me || S.winner != null ? "" : `<div class="st-own"><div class="st-ol">${esc(p.name)}'s properties</div>${p.sets.length ? `<div class="st-sets">${p.sets.map((x) => setTile(x, pid)).join("")}</div>` : `<div class="empty">None yet.</div>`}</div>`);
+      body = `<div class="st-intro st-in"><span class="av big">${esc(p.name[0])}</span><div class="st-text"><div class="hl">${me ? "Your turn" : `<em>${esc(p.name)}</em>'s turn`}</div><div class="dt">${dt}</div>${prev}</div></div>` + warnHTML + (me || S.winner != null ? "" : `<div class="st-own"><div class="st-ol">${esc(p.name)}'s properties</div>${p.sets.length ? `<div class="st-sets">${p.sets.map((x) => setTile(x, pid)).join("")}</div>` : `<div class="empty">None yet.</div>`}</div>`);
     } else {
       const s = DL.steps[DL.cur], tm = s.targets.includes(ME) && !me;
       body = `<div class="st-card" id="stCard">${cardHTML(s.card, { div: true })}</div>
@@ -651,7 +692,7 @@
 
   function oppFlow(pid) {
     const p = S.players[pid];
-    openSheet(`<h2>${esc(p.name)}</h2><p class="sub">${LEVEL_NAME[p.level]} AI · £${E.cashTotal(p)}m cash (£${E.bankTotal(p)}m bank) · ${E.devCount(p)}/3 developments · ${p.hand.length} cards in hand</p>
+    openSheet(`<h2>${esc(p.name)}</h2><p class="sub">${LEVEL_NAME[p.level]} AI · £${E.cashTotal(p)}m cash (£${E.bankTotal(p)}m bank) · ${E.devCount(p)}/3 developments · ${p.hand.length} cards in hand</p>${(() => { const d = danger(p); return d.lv ? `<div class="dgl ${d.lv}"><b>${d.lv === "r" ? "Close to winning" : "Getting close"}</b> ${d.long}</div>` : ""; })()}
       ${(() => { const L = DL && DL.pid === pid && DL.steps.length ? [DL, "This turn"] : PREV && PREV.pid === pid ? [PREV, "Last turn"] : (LAST[pid] ? [LAST[pid], "Their last turn"] : null); return L ? `<div class="sect">${L[1]}</div><div class="opts">${L[0].steps.map((x) => `<div class="opt" style="cursor:default">${cardHTML(x.card, { div: true, sm: true })}<span>${headline(pid, x)}<small>${detailOf(x)}</small></span></div>`).join("")}</div>` : ""; })()}
       <div class="sect">Developments</div>
       <div class="sets">${p.sets.length ? p.sets.map((x) => setTile(x, pid)).join("") : `<div class="empty">No properties yet.</div>`}</div>
@@ -949,7 +990,7 @@
     S = E.newGame({ seed, players, first });
     S.daily = !!daily;
     S.log.unshift({ t: `${daily ? "Daily deal" : "New game"}: ${players[first].name} goes first.`, p: -1, n: 0 });
-    winShown = false; seenHand = new Set(); lastTurnShown = -1; DL = null; PREV = null; LAST = {}; paused = false; RC = null; rcOpen = false; lastPlayEv = null;
+    winShown = false; seenHand = new Set(); lastTurnShown = -1; DL = null; PREV = null; LAST = {}; paused = false; Object.keys(DG_SEEN).forEach((k) => delete DG_SEEN[k]); RC = null; rcOpen = false; lastPlayEv = null;
     clearTimeout(timer); clearFx();
     enterGame();
   }
@@ -966,7 +1007,7 @@
   $("#btnContinue").addEventListener("click", () => {
     const saved = store.get("save", null);
     if (!saved || saved.v !== 4) return;
-    S = saved; S.events = []; winShown = false; seenHand = new Set(); lastTurnShown = S.turnCount; DL = null; PREV = null; LAST = {}; paused = false; RC = null; rcOpen = false; lastPlayEv = null;
+    S = saved; S.events = []; winShown = false; seenHand = new Set(); lastTurnShown = S.turnCount; DL = null; PREV = null; LAST = {}; paused = false; Object.keys(DG_SEEN).forEach((k) => delete DG_SEEN[k]); RC = null; rcOpen = false; lastPlayEv = null;
     clearTimeout(timer); clearFx();
     lastOpts = { opps: S.players.length - 1, level: S.players[1].level, name: S.players[0].name };
     enterGame();
