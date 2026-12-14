@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BG27 Property Wars</title>
-<meta name="claude:search" content="BG27 Property Wars is a single-player property trading card game set in London. You collect developments in nine London districts, charge rent and play action cards against up to four AI opponents. Win with three completed developments and £20m in cash. Colourful card-table interface, a deal-style card game.">
+<meta name="claude:search" content="BG27 Property Wars is a single-player property trading card game set in London. You collect developments in ten London groups, charge rent and play action cards against up to three AI opponents. Win with three completed developments and £20m in cash. Colourful card-table interface, a deal-style card game.">
 <meta name="theme-color" content="#0E1020">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230C0D10'/%3E%3Cpath d='M6 26V14h4v12M12 26V8l4-4 4 4v18M22 26V12h4v14' fill='none' stroke='%23FF5A4E' stroke-width='2.4'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,10 +17,10 @@
 <!-- Start screen -->
 <main id="start" class="start">
   <nav class="startbar">
-    <div class="logo"><b>BG27</b> Property Wars</div>
+    <div class="logo"><span class="lm">BG27</span></div>
     <div class="helpbtns">
-      <button type="button" class="hbtn" id="btnRules0"><svg viewBox="0 0 24 24"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/></svg>How to play</button>
-      <button type="button" class="hbtn" id="btnCards0"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="11" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/></svg>Card glossary</button>
+      <button type="button" class="ibtn" id="btnRules0" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24"><path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/></svg></button>
+      <button type="button" class="ibtn" id="btnCards0" aria-label="Card glossary" title="Card glossary"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="11" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/></svg></button>
     </div>
   </nav>
   <div class="poster">
@@ -50,26 +50,26 @@
     </svg>
     <div class="title">
       <h1><span>BG27</span> Property Wars</h1>
-      <p>Build three London developments and bank £20m in cash before your rivals do.</p>
+      <p>Complete three London developments and bank £20m in cash before your rivals.</p>
     </div>
   </div>
 
   <form id="setupForm" class="setup" autocomplete="off">
-    <label class="field"><span>Your name</span><input id="fName" maxlength="14" value="You"></label>
-    <div class="field"><span>AI opponents</span>
+    <label class="row"><span>Your name</span><input id="fName" maxlength="14" value="You" aria-label="Your name"></label>
+    <div class="row col"><span>AI opponents</span>
       <div class="seg" id="fOpps" role="radiogroup">
         <button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3" class="on">3</button>
       </div>
     </div>
-    <div class="field"><span>Difficulty</span>
+    <div class="row col"><span>Difficulty</span>
       <div class="seg" id="fLevel" role="radiogroup">
         <button type="button" data-v="easy">Easy</button><button type="button" data-v="normal" class="on">Normal</button><button type="button" data-v="shark">Shark</button>
       </div>
     </div>
     <div class="go">
-      <button type="submit" class="btn primary" id="btnNew">New game</button>
-      <button type="button" class="btn" id="btnDaily">Daily deal</button>
-      <button type="button" class="btn ghost hidden" id="btnContinue">Continue game</button>
+      <button type="button" class="btn go-c hidden" id="btnContinue">Continue game</button>
+      <button type="submit" class="btn go-n" id="btnNew">New game</button>
+      <button type="button" class="btn go-d" id="btnDaily">Daily deal</button>
     </div>
     <p class="stats" id="statsLine"></p>
   </form>
