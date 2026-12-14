@@ -37,13 +37,12 @@ function stage(opts) {
   delete S._used;
   S.turn = opts.turn != null ? opts.turn : 0; S.plays = opts.plays != null ? opts.plays : 1; S.round = 4; S.turnCount = 13;
   S.prompt = null; S.action = null; S.events = [];
-  S.recent = { 1: [{ card: P[1].bank[0], verb: "Banked", targets: [] }, { card: P[1].sets[0].cards[1], verb: "Placed", targets: [] }] };
-  if (P[2]) S.recent[2] = [{ card: P[2].sets[0].cards[2], verb: "Placed", targets: [] }, { card: BG.CARDS.find((c) => c.act === "rentD").id, verb: "Played", targets: [0, 1, 3] }];
-  if (P[3]) S.recent[3] = [{ card: P[3].bank[1], verb: "Banked", targets: [] }];
   S.log = [{ t: "Priya banked £2m.", p: 3, n: 12 }, { t: "You drew 2 cards.", p: 0, n: 13 }, { t: "You placed Greenwich in Docklands.", p: 0, n: 13 }];
   BG27.seenHand(P[0].hand);
-  BG27.render();
-  if (opts.zone !== false) BG27.showPlay(0, P[0].sets[1].cards[1], "Placed", "Docklands · 2/3", false);
+  const step = (card, verb, detail, targets, res, cost = 1) => ({ card, verb, detail, targets: targets || [], res: res || [], cost });
+  const prev = P[3] ? { pid: 3, steps: [step(P[3].bank[1], "Banked"), step(P[3].sets[1].cards[0], "Placed", "Tech City · 1/3")] } : null;
+  BG27.stageSet({ pid: 0, drew: 2, cur: 0, steps: [step(P[0].sets[1].cards[1], "Placed", "Docklands · 2/3")] }, prev);
+  BG27.state.events = [];
   return true;
 }
 // Numbered markers on top of elements: [selector, n, x (0..1 across the element), y]
@@ -81,13 +80,17 @@ const sheetClip = async (pg, pad = 16) => {
   await pg.goto("http://localhost:8765/?shots");
   await pg.evaluate(stage, {});
   await pg.waitForTimeout(900);
-  await pg.evaluate(mark, [["#seatT .seat", 1, 0, 0], [".pz-card", 2, 0, 0], ["#seatB .seat", 3, 0, 0], ["#mySets", 4, 0, 0], ["#hand", 5, 0, .1], ["#btnEnd", 6, 0, 0]]);
+  await pg.evaluate(mark, [["#opps .opp", 1, 0, 0], ["#stage", 2, 0, 0], ["#goals", 3, 0, 0], ["#mySets", 4, 0, 0], ["#hand", 5, 0, .1], ["#btnEnd", 6, 0, 0]]);
   await shot(pg, "table");
 
   // whose turn: an AI seat glowing, with the banner
-  await pg.evaluate(() => { document.querySelectorAll(".mk").forEach((m) => m.remove()); const S = BG27.state; S.turn = 2; S.plays = 0; BG27.render(); BG27.showPlay(2, BG.CARDS.find((c) => c.act === "rentD").id, "Played", "West End rent: £7m from everyone", true); });
+  await pg.evaluate(() => { document.querySelectorAll(".mk").forEach((m) => m.remove()); const S = BG27.state, P = S.players; S.turn = 2; S.plays = 2;
+    const st = (card, verb, detail, targets, res) => ({ card, verb, detail, targets: targets || [], res: res || [], cost: 1 });
+    BG27.stageSet({ pid: 2, drew: 2, cur: 1, steps: [st(P[2].sets[0].cards[2], "Placed", "West End · 3/3 complete"),
+      st(BG.CARDS.find((c) => c.act === "rentD").id, "Played", "For West End: £6m from everyone", [0, 1, 3], [{ c: "minus", t: "You paid £6m to Priya" }, { c: "", t: "Ava paid Priya £5m" }, { c: "blk", t: "Hugo played a Planning Objection" }])] },
+      { pid: 1, steps: [st(P[1].bank[0], "Banked"), st(P[1].sets[0].cards[1], "Placed", "Southside · 2/2 complete")] }); });
   await pg.waitForTimeout(700);
-  await pg.evaluate(mark, [["#seatT .seat", 1, 0, 0], [".tpill", 2, -.04, .5], [".pz-card", 3, 0, 0]]);
+  await pg.evaluate(mark, [["#opps .opp.active", 1, 0, 0], [".tpill", 2, -.04, .5], ["#stCard", 3, 0, 0], ["#stRes", 4, -.04, 0], ["#stSteps", 5, 0, 0], ["[data-st=pause]", 6, 0, 0]]);
   await shot(pg, "turn", { x: 0, y: 0, width: 1280, height: 500 });
 
   // playing a card from your hand
@@ -111,7 +114,7 @@ const sheetClip = async (pg, pad = 16) => {
     S.turn = 1; S.plays = 0;
     const debt = S.players[1].hand.find((x) => BG.CARDS[x].act === "debt");
     BG.E.apply(S, 1, { type: "action", card: debt, target: 0 }); S.events = [];
-    BG27.seenHand(S.players[0].hand); BG27.render(); BG27.showPlay(1, debt, "Played", "on You (£5m)", true); BG27.showPrompt();
+    BG27.seenHand(S.players[0].hand); BG27.stageSet({ pid: 1, drew: 2, cur: 0, steps: [{ card: debt, verb: "Played", detail: "On You (£5m)", targets: [0], res: [], cost: 1 }] }); BG27.showPrompt();
   });
   await pg.waitForTimeout(600);
   await shot(pg, "block", await sheetClip(pg));
@@ -121,7 +124,7 @@ const sheetClip = async (pg, pad = 16) => {
     BG27.startGame({ opps: 3, level: "normal", name: "You" }, false); BG27.stop();
     document.querySelector("#sheet").classList.add("hidden"); document.querySelector("#scrim").classList.add("hidden");
   });
-  await pg.evaluate(stage, { zone: false });
+  await pg.evaluate(stage, {});
   await pg.evaluate(() => {
     const S = BG27.state; S.players[0].bank = [BG.CARDS.find((c) => c.kind === "money" && c.value === 2).id];
     S.turn = 1; S.plays = 0;
@@ -136,7 +139,7 @@ const sheetClip = async (pg, pad = 16) => {
   await pg.evaluate(() => {
     document.querySelector("#sheet").classList.add("hidden"); document.querySelector("#scrim").classList.add("hidden");
     const st = document.createElement("div");
-    st.id = "stage"; st.style.cssText = "position:fixed;inset:0;z-index:50;background:#0E1020;display:flex;gap:44px;align-items:center;justify-content:center;--cw:150px;--ch:210px";
+    st.id = "cardsShow"; st.style.cssText = "position:fixed;inset:0;z-index:50;background:#0E1020;display:flex;gap:44px;align-items:center;justify-content:center;--cw:150px;--ch:210px";
     const f = (p) => BG.CARDS.find(p).id;
     st.innerHTML = [f((c) => c.name === "Soho"), f((c) => c.kind === "wild" && !c.any && c.groups[0] === 4), f((c) => c.kind === "money" && c.value === 3), f((c) => c.act === "rentC"), f((c) => c.act === "gazump")].map((id) => BG27.cardHTML(id, { div: true })).join("");
     st.querySelectorAll(".card").forEach((c, i) => { c.id = "c" + i; c.style.fontSize = "1.4em"; });
@@ -144,7 +147,7 @@ const sheetClip = async (pg, pad = 16) => {
   });
   await pg.waitForTimeout(300);
   await pg.evaluate(mark, [["#c0 .band", 1, -.08, .5], ["#c0 .val", 2, .5, -.9], ["#c0 .rents", 3, -.08, .5], ["#c1 .band", 4, -.08, .5], ["#c2", 5, -.08, .5], ["#c3 .band", 6, -.08, .5], ["#c4 .glyph", 7, 1.9, .5]]);
-  const cr = await pg.evaluate(() => { const r = [...document.querySelectorAll("#stage .card")].map((c) => c.getBoundingClientRect()); return { x: r[0].x - 40, y: r[0].y - 40, width: r[4].right - r[0].x + 80, height: r[0].height + 80 }; });
+  const cr = await pg.evaluate(() => { const r = [...document.querySelectorAll("#cardsShow .card")].map((c) => c.getBoundingClientRect()); return { x: r[0].x - 40, y: r[0].y - 40, width: r[4].right - r[0].x + 80, height: r[0].height + 80 }; });
   await shot(pg, "cards", cr);
   await ctx.close();
 
@@ -155,7 +158,7 @@ const sheetClip = async (pg, pad = 16) => {
   await pg.goto("http://localhost:8765/?shots");
   await pg.evaluate(stage, {});
   await pg.waitForTimeout(900);
-  await pg.evaluate(mark, [["#seatT .seat", 1, 0, 0], [".pz-card", 2, 0, 0], ["#seatB .seat", 3, 0, 0], ["#mySets", 4, 0, 0], ["#hand", 5, 0, .1], ["#btnEnd", 6, 0, 0]]);
+  await pg.evaluate(mark, [["#opps .opp", 1, 0, 0], ["#stage", 2, 0, 0], ["#goals", 3, 0, 0], ["#mySets", 4, 0, 0], ["#hand", 5, 0, .1], ["#btnEnd", 6, 0, 0]]);
   await shot(pg, "table-phone");
   await ctx.close();
 

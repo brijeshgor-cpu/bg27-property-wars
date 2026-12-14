@@ -78,7 +78,7 @@
 <!-- Game -->
 <div id="game" class="game hidden">
   <header class="top">
-    <button class="brand" id="btnHome" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><b>BG27</b></button>
+    <button class="icon" id="btnHome" aria-label="Menu" title="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <div class="turn" id="turnInfo"></div>
     <div class="tools">
       <button class="icon" id="btnLog" aria-label="Game log" title="Game log"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
@@ -87,21 +87,16 @@
     </div>
   </header>
 
-  <section class="table" id="table">
-    <div class="seats-l" id="seatL"></div>
-    <div class="seats-t" id="seatT"></div>
-    <div class="seats-r" id="seatR"></div>
-    <div class="centre" id="centre">
-      <div class="deck" id="deckPile" title="Draw pile"><i></i><i></i><i></i><b id="deckN">0</b></div>
-      <div class="playzone" id="playZone"><div class="pz-empty">Cards played<br>land here</div></div>
-      <div class="feed" id="feed" aria-live="polite"></div>
-      <div class="banner" id="turnBanner"></div>
-    </div>
-    <div class="seats-b" id="seatB"></div>
+  <section class="opps" id="opps"></section>
+
+  <section class="stage" id="stage">
+    <div class="st-head" id="stHead"></div>
+    <div class="st-body" id="stBody"></div>
+    <ol class="st-steps" id="stSteps"></ol>
   </section>
 
-  <section class="mine">
-    <div class="lbl"><span>Your developments</span><small id="setsNote"></small></div>
+  <section class="me">
+    <div class="goals" id="goals" data-seat="0"></div>
     <div class="sets" id="mySets"></div>
   </section>
 

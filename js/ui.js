@@ -57,107 +57,97 @@
     const c = C(id);
     const tag = o.div ? "div" : "button";
     const cls = ["card", o.sm ? "sm" : "", o.sel ? "sel" : "", o.off ? "off" : "", o.isNew ? "new" : ""];
-    const attr = `data-id="${id}"` + (o.attr || "") + (o.style ? ` style="${o.style}"` : "");
+    const st = (v) => { const all = [v, o.style].filter(Boolean).join(";"); return all ? ` style="${all}"` : ""; };
+    const attr = `data-id="${id}"` + (o.attr || "");
     if (c.kind === "money") {
-      return `<${tag} class="${cls.join(" ")} money m${c.value}" ${attr} aria-label="${c.name} money"><div class="big">£${c.value}m</div><div class="cg">Cash</div></${tag}>`;
+      return `<${tag} class="${cls.join(" ")} money m${c.value}" ${attr}${st()} aria-label="${c.name} money"><div class="big">£${c.value}m</div><div class="cg">Cash</div></${tag}>`;
     }
     if (c.kind === "prop" || c.kind === "wild") {
-      let band, gname, rents = "", tint = "";
+      let band, gname, rents = "", tint = "", sv = "";
       if (c.kind === "prop") {
         const g = GROUPS[c.group];
-        tint = ` prop" style="--g:${g.color}`;
-        band = `<div class="band" style="--g:${g.color}"><span>${g.code}</span><span class="val">£${c.value}m</span></div>`;
+        tint = " prop"; sv = `--g:${g.color}`;
+        band = `<div class="band"><span>${g.code}</span><span class="val">£${c.value}m</span></div>`;
         gname = g.name;
         rents = `<div class="rents">${g.rents.map((r, i) => `<span>${i + 1}${i + 1 === g.size ? " ✓" : ""}<b>£${r}m</b></span>`).join("")}</div>`;
       } else if (c.any) {
-        band = `<div class="band any"><span>ANY</span><span class="val">£0m</span></div>`;
+        tint = " anyw";
+        band = `<div class="band"><span>ANY</span><span class="val">£0m</span></div>`;
         gname = "Wildcard · any group";
         rents = `<div class="rents"><span>No cash value</span></div>`;
       } else {
         const a = GROUPS[c.groups[0]], b = GROUPS[c.groups[1]];
-        tint = ` wild" style="--g:${a.color};--g2:${b.color}`;
-        band = `<div class="band wild" style="--g:${a.color};--g2:${b.color}"><span>${a.code}</span><span class="val">£${c.value}m</span><span>${b.code}</span></div>`;
+        tint = " wild"; sv = `--g:${a.color};--g2:${b.color}`;
+        band = `<div class="band"><span>${a.code}</span><span class="val">£${c.value}m</span><span>${b.code}</span></div>`;
         gname = "Wildcard";
         rents = `<div class="rents"><span>${a.name}</span><span>${b.name}</span></div>`;
       }
-      return `<${tag} class="${cls.join(" ")}${tint}" ${attr} aria-label="${esc(c.name)}">${band}<div class="cn">${esc(c.name)}</div><div class="cg">${gname}</div>${rents}</${tag}>`;
+      return `<${tag} class="${cls.join(" ")}${tint}" ${attr}${st(sv)} aria-label="${esc(c.name)}">${band}<div class="cn">${esc(c.name)}</div><div class="cg">${gname}</div>${rents}</${tag}>`;
     }
     const a = ACTIONS[c.act];
     const two = a.rent === "all" ? [GROUPS[a.band[0]], GROUPS[a.band[1]]] : null;
-    const aband = two ? `<div class="band wild" style="--g:${two[0].color};--g2:${two[1].color}"><span>${two[0].code}</span><span class="val">£${c.value}m</span><span>${two[1].code}</span></div>`
-      : `<div class="band"><span>Action</span><span class="val">£${c.value}m</span></div>`;
-    return `<${tag} class="${cls.join(" ")} action k-${c.act}${a.rent ? " k-rent" : ""}" ${attr} aria-label="${esc(c.name)}">${aband}` +
+    const aband = two ? `<div class="band"><span>${two[0].code}</span><span class="val">£${c.value}m</span><span>${two[1].code}</span></div>`
+      : `<div class="band"><span></span><span class="val">£${c.value}m</span></div>`;
+    return `<${tag} class="${cls.join(" ")} action k-${c.act}${a.rent ? " k-rent" : ""}${two ? " k-rent2" : ""}" ${attr}${st(two ? `--g:${two[0].color};--g2:${two[1].color}` : "")} aria-label="${esc(c.name)}">${aband}` +
       `<div class="glyph"><svg viewBox="0 0 24 24">${GLYPH[c.act] || (a.rent === "all" ? GLYPH.rentAll : "")}</svg></div><div class="cn">${esc(c.name)}</div><div class="cs">${esc(a.short)}</div></${tag}>`;
   }
 
   // ---------- rendering ----------
   const pcol = (pid) => COLORS[pid % COLORS.length];
-  const setHTML = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
-  const HAND_ICON = '<svg viewBox="0 0 24 24"><rect x="4" y="5" width="11" height="15" rx="2"/><path d="M9 3h9a2 2 0 0 1 2 2v12"/></svg>';
-  // Seats go clockwise from you: the next player sits on your left, then across the top, then on your right.
-  function seatLayout(n) {
-    if (n === 1) return { l: [], t: [1], r: [] };
-    if (n === 2) return { l: [1], t: [], r: [2] };
-    if (n === 3) return { l: [1], t: [2], r: [3] };
-    return { l: [1], t: [2, 3], r: [4] };
-  }
-  const isActive = (pid) => S.winner == null && S.turn === pid;
+  const setHTML = (el, html) => { if (el && el._h !== html) { el._h = html; el.innerHTML = html; } };
   const isResponding = (pid) => S.winner == null && S.prompt && S.prompt.player === pid && S.turn !== pid;
-  function seatHTML(p) {
-    const active = isActive(p.id), resp = isResponding(p.id), cash = E.cashTotal(p), dev = E.devCount(p);
-    return `<button class="seat ${active ? "active" : ""} ${resp ? "responding" : ""}" data-seat="${p.id}" data-opp="${p.id}" style="--pc:${pcol(p.id)}">
-      <div class="who"><span class="av">${esc(p.name[0])}</span><div class="id"><b class="nm">${esc(p.name)}</b><small>${LEVEL_NAME[p.level]} AI</small></div><span class="badge">${active ? "Playing" : resp ? "Deciding" : ""}</span></div>
-      <div class="stats"><span class="c"><b>£${cash}m</b><i>cash</i></span><span><b>${dev}/3</b><i>dev</i></span><span class="h">${HAND_ICON}${p.hand.length}</span></div>
-      <div class="mini"><div class="bar"><i style="width:${Math.min(100, (cash / BG.WIN_CASH) * 100)}%"></i></div><div class="dots">${[0, 1, 2].map((i) => `<i class="${i < dev ? "on" : ""}"></i>`).join("")}</div></div>
-      <div class="pills">${setPills(p)}</div>${recentHTML(p.id)}</button>`;
+  const who = (pid) => (pid === ME ? "You" : esc(S.players[pid].name));
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+  // The stage shows a display log, changed only on the animation timeline, so it never runs ahead of what you've seen.
+  // DL = { pid, drew, steps: [{ card, verb, detail, targets, cost, res: [{ c, t }] }], cur, hide }
+  let DL = null, PREV = null, LAST = {}, paused = false;
+  const shownTurn = () => (S.winner != null ? S.winner : DL ? DL.pid : S.turn);
+  const aiPending = () => S && S.winner == null && (S.prompt ? S.prompt.player !== ME : S.turn !== ME);
+
+  function setBars(p) {
+    return p.sets.map((set) => {
+      const g = GROUPS[set.group], n = Math.min(set.cards.length, g.size);
+      return `<span class="sb" style="--g:${g.color}" title="${g.name} ${n}/${g.size}">${Array.from({ length: g.size }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
+    }).join("");
   }
-  function meSeatHTML() {
+  function oppHTML(p) {
+    const active = S.winner == null && shownTurn() === p.id, resp = isResponding(p.id);
+    return `<button class="opp ${active ? "active" : ""} ${resp ? "responding" : ""}" data-seat="${p.id}" data-opp="${p.id}" style="--pc:${pcol(p.id)}">
+      <div class="o1"><span class="av">${esc(p.name[0])}</span><b>${esc(p.name)}</b><span class="ol ${resp ? "dec" : ""}">${active ? "Playing" : resp ? "Deciding" : LEVEL_NAME[p.level]}</span></div>
+      <div class="o2"><span class="oc"><b>£${E.cashTotal(p)}m</b> <i>cash</i></span><span><b>${E.devCount(p)}</b>/3 <i>dev</i></span><span class="oh">${plural(p.hand.length, "card")}</span></div>
+      <div class="sbars">${setBars(p)}</div></button>`;
+  }
+  function goalsHTML() {
     const me = S.players[ME], dev = E.devCount(me), bank = E.bankTotal(me), cash = E.cashTotal(me);
-    const active = isActive(ME), resp = isResponding(ME);
-    return `<div class="seat me ${active ? "active" : ""} ${resp ? "responding" : ""}" data-seat="${ME}" style="--pc:${pcol(ME)}">
-      <div class="who"><span class="av">${esc(me.name[0])}</span><div class="id"><b class="nm">${esc(me.name)}</b><small>${me.hand.length} in hand</small></div><span class="badge">${active ? "Your turn" : resp ? "Respond" : ""}</span></div>
-      <button class="goal" id="gDev"><div class="gt"><span>Developments</span><b>${dev}<small>/3</small></b></div><div class="dots">${[0, 1, 2].map((i) => `<i class="${i < dev ? "on" : ""}"></i>`).join("")}</div></button>
-      <button class="goal" id="gBank"><div class="gt"><span>Cash${bank > cash ? ` <small>· bank £${bank}m</small>` : ""}</span><b style="color:${cash >= BG.WIN_CASH ? "#7CFFC4" : "var(--ink)"}">£${cash}m<small> / £20m</small></b></div>
-        <div class="bar"><i style="width:${Math.min(100, (cash / BG.WIN_CASH) * 100)}%"></i></div></button></div>`;
+    return `<button class="goal" id="gDev"><div class="gt"><span>Developments</span><b>${dev}<small> / 3</small></b></div><div class="dots">${[0, 1, 2].map((i) => `<i class="${i < dev ? "on" : ""}"></i>`).join("")}</div></button>
+      <button class="goal" id="gBank"><div class="gt"><span>Cash${bank > cash ? ` <small>· bank £${bank}m</small>` : ""}</span><b>£${cash}m<small> / £20m</small></b></div><div class="bar"><i style="width:${Math.min(100, (cash / BG.WIN_CASH) * 100)}%"></i></div></button>`;
   }
   function render() {
     if (!S) return;
-    const mine = S.turn === ME;
-    // whose turn: a coloured pill in the header
-    let who = S.turn, text;
-    if (S.winner != null) { who = S.winner; text = `<b>${S.winner === ME ? "You win" : esc(S.players[S.winner].name) + " wins"}</b>`; }
-    else if (S.prompt && S.prompt.player === ME) { who = ME; text = "<b>Your response</b>"; }
-    else if (S.prompt && S.prompt.player !== S.turn) { who = S.prompt.player; text = `<b>${esc(S.players[who].name)}</b>&nbsp;is deciding`; }
-    else if (mine) text = `<b>Your turn</b>&nbsp;· round ${S.round}`;
-    else text = `<b>${esc(S.players[S.turn].name)}'s turn</b>&nbsp;· round ${S.round}`;
-    setHTML($("#turnInfo"), `<span class="tpill" style="--pc:${pcol(who)}"><span class="av" style="background:${pcol(who)}">${esc(S.players[who].name[0])}</span>${text}</span>`);
+    const mine = S.turn === ME, sh = shownTurn();
+    let pid = sh, text;
+    if (S.winner != null) text = `<b>${S.winner === ME ? "You win" : esc(S.players[S.winner].name) + " wins"}</b>`;
+    else if (S.prompt && S.prompt.player === ME) { pid = ME; text = "<b>Your response</b>"; }
+    else if (S.prompt && S.prompt.player !== S.turn) { pid = S.prompt.player; text = `<b>${esc(S.players[pid].name)} is deciding</b>`; }
+    else if (sh === ME) text = `<b>Your turn</b><small>round ${S.round}</small>`;
+    else text = `<b>${esc(S.players[sh].name)}'s turn</b><small>round ${S.round}</small>`;
+    setHTML($("#turnInfo"), `<span class="tpill" style="--pc:${pcol(pid)}"><span class="av">${esc(S.players[pid].name[0])}</span>${text}</span>`);
 
-    // seats around the table
-    const n = S.players.length - 1, L = seatLayout(n), tb = $("#table");
-    tb.dataset.n = n;
-    tb.classList.toggle("ai-turn", !mine && S.winner == null);
-    setHTML($("#seatL"), L.l.map((i) => seatHTML(S.players[i])).join(""));
-    setHTML($("#seatT"), L.t.map((i) => seatHTML(S.players[i])).join(""));
-    setHTML($("#seatR"), L.r.map((i) => seatHTML(S.players[i])).join(""));
-    setHTML($("#seatB"), meSeatHTML());
-    $("#deckN").textContent = S.deck.length;
-    setHTML($("#feed"), S.log.slice(-2).map((l) => `<div><i style="color:${l.p >= 0 ? pcol(l.p) : "inherit"}">•</i> ${esc(l.t)}</div>`).join(""));
-
-    // my sets
+    const opps = $("#opps");
+    opps.style.setProperty("--n", S.players.length - 1);
+    setHTML(opps, S.players.slice(1).map(oppHTML).join(""));
+    setHTML($("#goals"), goalsHTML());
     const me = S.players[ME];
-    $("#setsNote").textContent = me.sets.length ? `Tap a set for details${me.sets.some((x) => x.cards.some((id) => C(id).kind === "wild")) ? " or to move a wildcard" : ""}` : "";
-    setHTML($("#mySets"), me.sets.length ? me.sets.map((set) => setTile(set)).join("") :
-      `<div class="empty">No properties yet. Place property cards from your hand.</div>`);
+    setHTML($("#mySets"), me.sets.length ? me.sets.map((set) => setTile(set)).join("") : `<div class="empty">No properties yet. Place property cards from your hand.</div>`);
 
-    // plays + hint + end
     const used = mine ? S.plays : 0;
     $("#handbar").classList.toggle("myturn", mine && S.winner == null);
-    setHTML($("#plays"), mine && S.winner == null ? `<span class="yt">Plays</span>` + [0, 1, 2].map((i) => `<i class="${i < used ? "used" : ""}"></i>`).join("") + `<span>&nbsp;${BG.PLAYS - used} left</span>` : `<span>${me.hand.length} in hand</span>`);
+    setHTML($("#plays"), mine && S.winner == null ? [0, 1, 2].map((i) => `<i class="${i < used ? "used" : ""}"></i>`).join("") + `<span>&nbsp;${BG.PLAYS - used} ${BG.PLAYS - used === 1 ? "play" : "plays"} left</span>` : `<span>Your hand · ${me.hand.length}</span>`);
     setHTML($("#hint"), hint());
     $("#btnEnd").disabled = !(mine && !S.prompt && !S.action && S.winner == null);
-    $("#btnEnd").classList.toggle("primary", mine && S.plays >= BG.PLAYS && !S.prompt);
+    $("#btnEnd").classList.toggle("primary", mine && !S.prompt);
 
-    // hand: new cards deal in one after another
     const canAct = E.canAct(S, ME);
     let k = 0;
     setHTML($("#hand"), me.hand.map((id) => {
@@ -165,130 +155,160 @@
       return cardHTML(id, { off: !mine || (!canAct && S.prompt == null), isNew: fresh, style: fresh ? `--i:${k++}` : "" });
     }).join(""));
     seenHand = new Set(me.hand);
-  }
-  function setPills(p) {
-    return p.sets.map((set) => {
-      const g = GROUPS[set.group], full = E.isComplete(set);
-      return `<span class="pill ${full ? "full" : ""}" style="--g:${g.color}">${g.code} ${Math.min(set.cards.length, g.size)}/${g.size}</span>`;
-    }).join("");
+    drawStage();
   }
   function setTile(set, owner = ME, attr = "") {
     const g = GROUPS[set.group], full = E.isComplete(set), n = Math.min(set.cards.length, g.size);
     const ups = [set.approval != null ? "Approval" : "", set.penthouse != null ? "Penthouse" : ""].filter(Boolean).join(" · ");
     return `<button class="set ${full ? "full" : ""}" style="--g:${g.color}" data-sid="${set.sid}" data-owner="${owner}"${attr}>
-      <div class="sh"><span class="code">${g.code}</span><span>${g.name}</span><span class="rent">£${E.rentOf(set)}m</span></div>
+      <div class="sh"><span>${g.name}</span><span class="rent">£${E.rentOf(set)}m</span></div>
       <div class="prog">${Array.from({ length: g.size }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div>
       <div class="cards">${set.cards.map((id) => esc(C(id).name)).join(", ")}</div>
       ${ups ? `<div class="ups">${ups}</div>` : ""}</button>`;
   }
   function hint() {
     if (S.winner != null) return "";
-    if (S.prompt && S.prompt.player !== ME) return `<b style="color:${pcol(S.prompt.player)}">${esc(S.players[S.prompt.player].name)}</b> is deciding…`;
-    if (S.turn !== ME) return `<b style="color:${pcol(S.turn)}">${esc(S.players[S.turn].name)}</b> is playing. Watch the middle of the table.`;
+    if (S.prompt && S.prompt.player !== ME) return `${esc(S.players[S.prompt.player].name)} is deciding…`;
+    if (S.turn !== ME) return paused ? "Paused. Tap Next to see the next play." : "Follow each play in the panel above.";
     if (S.prompt || S.action) return "Resolving…";
     if (S.plays >= BG.PLAYS) return S.players[ME].hand.length > BG.HAND_LIMIT ? "No plays left. You'll discard down to 7." : "No plays left. End your turn.";
-    if (S.round <= 2 && S.plays === 0 && store.get("games", 0) < 2) return "Tap a card to bank it, place it or play it.";
-    return "Tap a card to play it.";
+    return "Tap a card to bank it, place it or play it.";
+  }
+
+  // ---------- the stage ----------
+  // Names in the engine's text become "you" and "your" when they mean you.
+  function forMe(t, targets) {
+    if (!t) return "";
+    t = esc(t);
+    if (targets && targets.includes(ME)) {
+      const n = esc(S.players[ME].name).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      t = t.replace(new RegExp(`\\b${n}&#39;s\\b`, "g"), "your").replace(new RegExp(`\\b${n}\\b`, "g"), "you");
+    }
+    return t;
+  }
+  function headline(pid, s) {
+    const c = C(s.card), n = `<em>${who(pid)}</em>`;
+    if (s.verb === "Banked") return c.kind === "money" ? `${n} banked £${c.value}m` : `${n} banked ${esc(c.name)} as £${c.value}m`;
+    if (s.verb === "Placed") return `${n} placed ${esc(c.name)}`;
+    if (s.verb === "Moved") return `${n} moved ${esc(c.name)}`;
+    return `${n} played ${esc(c.name)}`;
+  }
+  function detailOf(s) {
+    const c = C(s.card);
+    if (s.verb === "Banked") return c.kind === "money" ? "Cash: counts towards the £20m" : "Banked actions pay debts but aren't cash";
+    if (s.verb === "Placed") return esc(s.detail || "");
+    let d = forMe(s.detail, s.targets);
+    if (s.verb === "Played") d = d.replace(/^Drew 2 cards$/, "Draws 2 more cards").replace(/^\(£(\d+)m each\)$/, "Everyone pays £$1m");
+    return d;
+  }
+  function shortOf(s) {
+    const c = C(s.card);
+    let t = s.verb === "Banked" ? (c.kind === "money" ? `Banked £${c.value}m` : `Banked ${c.name}`) : `${s.verb} ${c.name}`;
+    if (s.verb === "Played" && s.targets.length === 1) t += s.targets[0] === ME ? " on you" : " on " + S.players[s.targets[0]].name;
+    if (s.res.some((r) => r.c === "blk")) t += " (blocked)";
+    return esc(t);
+  }
+  function drawStage(fresh) {
+    const st = $("#stage");
+    if (!S || !st) return;
+    if (!DL) DL = { pid: S.turn, drew: null, steps: [], cur: null };
+    const pid = DL.pid, p = S.players[pid], me = pid === ME;
+    st.style.setProperty("--pc", pcol(pid));
+    const used = DL.steps.reduce((t, s) => t + s.cost, 0);
+    const ai = aiPending();
+    const status = S.winner != null ? "Game over" : DL.drew != null ? `Drew ${DL.drew} · ${Math.min(used, BG.PLAYS)} of ${BG.PLAYS} plays` : `${Math.min(used, BG.PLAYS)} of ${BG.PLAYS} plays`;
+    setHTML($("#stHead"), `<span class="av">${esc(p.name[0])}</span><div class="who"><b>${me ? "Your turn" : esc(p.name) + "'s turn"}</b><small>${status}</small></div>
+      <div class="pips">${[0, 1, 2].map((i) => `<i class="${i < used ? "on" : ""}"></i>`).join("")}</div>
+      ${ai ? `<div class="ctl">${paused ? `<button class="btn sm" data-st="next">Next</button>` : ""}<button class="btn sm ${paused ? "on" : ""}" data-st="pause">${paused ? "Resume" : "Pause"}</button></div>` : ""}`);
+    let body;
+    if (DL.cur == null) {
+      const prev = PREV && PREV.steps.length ? `<div class="st-prev">Last turn, <b>${who(PREV.pid)}</b>: ${PREV.steps.map(shortOf).join(" · ")}</div>` : "";
+      const dt = DL.drew == null ? (me ? "Make up to 3 plays, then End turn." : "Watch here: each play shows up one at a time.")
+        : me ? `You drew ${plural(DL.drew, "card")}. Tap a card to play it: up to ${BG.PLAYS} plays, then End turn.` : `${esc(p.name)} drew ${plural(DL.drew, "card")} and has up to ${BG.PLAYS} plays.`;
+      body = `<div class="st-intro st-in"><span class="av big">${esc(p.name[0])}</span><div class="st-text"><div class="hl">${me ? "Your turn" : `<em>${esc(p.name)}</em>'s turn`}</div><div class="dt">${dt}</div>${prev}</div></div>`;
+    } else {
+      const s = DL.steps[DL.cur], tm = s.targets.includes(ME) && !me;
+      body = `<div class="st-card" id="stCard">${cardHTML(s.card, { div: true })}</div>
+        <div class="st-text st-in" data-k="${DL.cur}"><div class="hl">${headline(pid, s)}</div><div class="dt">${detailOf(s)}</div><div class="res" id="stRes"></div>${tm ? `<span class="tag">Aimed at you</span>` : ""}</div>`;
+    }
+    setHTML($("#stBody"), body);
+    const sc = $("#stCard"); if (sc) sc.style.visibility = DL.hide ? "hidden" : "";
+    const s = DL.cur != null ? DL.steps[DL.cur] : null;
+    setHTML($("#stRes"), s ? s.res.map((r) => `<span class="${r.c}">${r.t}</span>`).join("") : "");
+    setHTML($("#stSteps"), DL.steps.map((s, i) => `<li class="${i === DL.cur ? "cur" : ""}"><span>${i + 1}</span><em>${shortOf(s)}</em></li>`).join(""));
+    const cur = $("#stSteps .cur"); if (cur && fresh) cur.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  function addRes(c, t) {
+    if (!DL || !DL.steps.length) return;
+    const s = DL.steps[DL.cur != null ? DL.cur : DL.steps.length - 1];
+    s.res.push({ c, t });
+    drawStage();
   }
 
   // ---------- toasts ----------
   let toastT = null;
   function toast(msg, kind = "") {
     const t = $("#toast"); t.textContent = msg; t.className = "toast on " + kind;
-    clearTimeout(toastT); toastT = setTimeout(() => (t.className = "toast " + kind), 2200);
-  }
-  function recentHTML(pid) {
-    const list = (S.recent && S.recent[pid]) || [];
-    if (!list.length) return "";
-    const chip = (x) => {
-      const c = C(x.card), me = x.targets && x.targets.includes(ME);
-      const col = c.kind === "money" ? "var(--cash)" : c.kind === "prop" ? GROUPS[c.group].color : c.kind === "wild" ? (c.any ? "var(--mute)" : GROUPS[c.groups[0]].color) : "var(--act)";
-      let t = x.verb === "Banked" ? (c.kind === "money" ? c.name : c.name + " £" + c.value + "m") : c.name;
-      if (x.verb === "Moved") t = "Moved wild";
-      if (x.targets && x.targets.length === 1) t += " → " + (me ? "you" : S.players[x.targets[0]].name);
-      if (x.targets && x.targets.length > 1) t += " → all";
-      return `<span class="rc ${me ? "me" : ""}" style="--c:${col}" title="${esc(x.verb)}"><i></i>${x.verb === "Banked" ? "<small>bank</small> " : x.verb === "Placed" ? "<small>place</small> " : ""}${esc(t)}</span>`;
-    };
-    return `<div class="recent"><small class="rl">${S.turn === pid ? "This turn" : "Last turn"}</small>${list.map(chip).join("")}</div>`;
+    clearTimeout(toastT); toastT = setTimeout(() => (t.className = "toast " + kind), 2400);
   }
 
   // ---------- pacing ----------
-  const SPEEDS = { slow: 1.5, normal: 1, fast: 0.55 };
+  // Normal speed: a turn opens for about 2 s, each play stays for about 3.5 s, and payments add their own time.
+  const SPEEDS = { slow: 1.6, normal: 1, fast: 0.5 };
   const SPEED_NAME = { slow: "Slow", normal: "Normal", fast: "Fast" };
   const speedKey = () => store.get("speed", store.get("fast", false) ? "fast" : "normal");
   const spd = () => SPEEDS[speedKey()] || 1;
   const delay = (ms) => ms * spd();
+  const PACE = { intro: 2200, play: 2400, end: 1900, respond: 1400, cardIn: 1100, res: 800 };
 
   // ---------- animation ----------
-  // Effects run one after another on a shared timeline, so several events from one play read in order.
   const RM = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
   let fxT = 0;
+  const fxTimers = new Set();
   const fxLeft = () => Math.max(0, fxT - performance.now());
   function later(fn, gap) {
     const now = performance.now(), t = Math.max(now, fxT);
     fxT = t + delay(gap);
-    setTimeout(() => { try { fn(); } catch (e) {} }, t - now);
+    const h = setTimeout(() => { fxTimers.delete(h); try { fn(); } catch (e) { console.error(e); } }, t - now);
+    fxTimers.add(h);
   }
-  const seatEl = (pid) => document.querySelector(`#table [data-seat="${pid}"]`);
+  function clearFx() { fxTimers.forEach(clearTimeout); fxTimers.clear(); fxT = 0; const fx = $("#fx"); if (fx) fx.innerHTML = ""; }
+  const seatEl = (pid) => (pid === ME ? $("#goals") : document.querySelector(`#opps [data-seat="${pid}"]`));
   const rectOf = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return r.width ? r : null; };
   function fly(html, from, to, o = {}) {
     if (RM.matches || !from || !to) return Promise.resolve();
     const el = document.createElement("div");
     el.className = "fly " + (o.cls || "");
-    el.innerHTML = o.flip ? `<div class="fl-in"><div class="fl-back"><div class="cardback"></div></div><div class="fl-front">${html}</div></div>` : html;
+    el.innerHTML = html;
     $("#fx").appendChild(el);
     const w = el.offsetWidth, h = el.offsetHeight, dur = delay(o.dur || 650);
     const x0 = from.left + from.width / 2 - w / 2, y0 = from.top + from.height / 2 - h / 2;
     const x1 = to.left + to.width / 2 - w / 2, y1 = to.top + to.height / 2 - h / 2;
-    const s0 = o.s0 != null ? o.s0 : .45, s1 = o.s1 != null ? o.s1 : 1, rot = o.rot != null ? o.rot : -10;
+    const s1 = o.fit ? to.width / w : o.s1 != null ? o.s1 : 1, s0 = o.s0 != null ? o.s0 : .4 * s1;
     const a = el.animate([
-      { transform: `translate(${x0}px, ${y0}px) scale(${s0}) rotate(${rot}deg)`, opacity: 0 },
-      { opacity: 1, offset: .12 },
-      { transform: `translate(${(x0 + x1) / 2}px, ${Math.min(y0, y1) - 40}px) scale(${(s0 + s1) / 2 + .15}) rotate(${rot / 2}deg)`, offset: .5 },
-      { transform: `translate(${x1}px, ${y1}px) scale(${s1}) rotate(0deg)`, opacity: o.fade ? 0 : 1 },
-    ], { duration: dur, easing: "cubic-bezier(.3, .7, .2, 1)", fill: "both" });
-    if (o.flip) el.firstChild.animate([{ transform: "rotateY(180deg)" }, { transform: "rotateY(180deg)", offset: .25 }, { transform: "rotateY(0deg)" }], { duration: dur, easing: "ease-in-out", fill: "both" });
+      { transform: `translate(${x0}px, ${y0}px) scale(${s0})`, opacity: 0 },
+      { opacity: 1, offset: .15 },
+      { transform: `translate(${x1}px, ${y1}px) scale(${s1})`, opacity: o.fade ? 0 : 1 },
+    ], { duration: dur, easing: "cubic-bezier(.25, .8, .25, 1)", fill: "both" });
     return a.finished.then(() => el.remove(), () => el.remove());
   }
   function floatText(pid, text, kind) {
     const r = rectOf(seatEl(pid)); if (!r || RM.matches) return;
     const el = document.createElement("div");
     el.className = "float " + kind; el.textContent = text;
-    el.style.left = r.left + r.width / 2 + "px"; el.style.top = r.top + 10 + "px";
+    el.style.left = r.left + r.width / 2 + "px"; el.style.top = r.top + 6 + "px";
     $("#fx").appendChild(el);
-    el.animate([{ transform: "translate(-50%, 6px) scale(.7)", opacity: 0 }, { transform: "translate(-50%, -14px) scale(1.1)", opacity: 1, offset: .25 }, { transform: "translate(-50%, -40px)", opacity: 0 }],
-      { duration: delay(1400), easing: "ease-out", fill: "both" }).finished.then(() => el.remove(), () => el.remove());
+    el.animate([{ transform: "translate(-50%, 6px)", opacity: 0 }, { transform: "translate(-50%, -8px)", opacity: 1, offset: .25 }, { transform: "translate(-50%, -30px)", opacity: 0 }],
+      { duration: delay(1500), easing: "ease-out", fill: "both" }).finished.then(() => el.remove(), () => el.remove());
   }
   function pulse(pid, cls) {
     const el = seatEl(pid); if (!el) return;
     el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
     setTimeout(() => el.classList.remove(cls), 800);
   }
-  function banner(pid) {
-    const b = $("#turnBanner"), p = S.players[pid], me = pid === ME;
-    b.style.setProperty("--pc", pcol(pid)); b.style.setProperty("--bt", delay(1500) + "ms");
-    b.innerHTML = `<div class="bn"><span class="av">${esc(p.name[0])}</span><span>${me ? "Your turn" : esc(p.name) + "'s turn"}</span></div>`;
-    b.classList.remove("on"); void b.offsetWidth; b.classList.add("on");
-  }
-  // The middle of the table shows the last card played, who played it and what it did.
-  function showPlay(pid, card, verb, detail, targetsMe, hidden) {
-    const z = $("#playZone"), p = S.players[pid];
-    z.classList.toggle("me", !!targetsMe);
-    z._h = null;
-    z.innerHTML = `<div class="pz-card" ${hidden ? 'style="visibility:hidden"' : ""}>${cardHTML(card, { div: true })}</div>
-      <div class="pz-cap"><div class="pw"><span class="av" style="background:${pcol(pid)}">${esc(p.name[0])}</span>${pid === ME ? "You" : esc(p.name)}</div>
-      <div class="pv">${esc(verb)}</div><div class="pd">${esc(!detail ? C(card).name : /^[(£+]/.test(detail) ? C(card).name + " " + detail : detail)}</div>${targetsMe ? `<span class="tag">Targets you</span>` : ""}</div>`;
-    return z.querySelector(".pz-card");
-  }
-  function animatePlay(pid, card, verb, detail, targetsMe) {
-    const from = pid === ME && handRect ? handRect : rectOf(seatEl(pid));
-    const slot = showPlay(pid, card, verb, detail, targetsMe, true);
-    const to = rectOf(slot);
-    fly(cardHTML(card, { div: true }), from, to, { flip: pid !== ME, dur: 700 }).then(() => { slot.style.visibility = ""; if (targetsMe) pulse(ME, "hit"); });
-  }
   function confetti() {
     if (RM.matches) return;
-    const cols = ["#FF5A5F", "#FF9F43", "#FFC145", "#3DDC97", "#4FC3F7", "#9C8CFF", "#FF6FB5"];
+    const cols = ["#FF5A5F", "#FF9F43", "#FFC145", "#3DDC97", "#4FC3F7", "#9C8CFF", "#FF8FC4"];
     for (let i = 0; i < 90; i++) {
       const el = document.createElement("div");
       el.className = "confetti"; el.style.left = Math.random() * 100 + "vw"; el.style.background = cols[i % cols.length];
@@ -300,49 +320,70 @@
   }
 
   function handleEvents() {
+    const hr = handRect;
     for (const e of S.events) {
-      if (e.type === "pay") {
-        if (e.to === ME) { toast(`+£${e.amt}m from ${S.players[e.from].name}`, "cash"); beep("cash"); }
-        else if (e.from === ME) { toast(`You paid £${e.amt}m to ${S.players[e.to].name}`, "bad"); beep("pay"); }
-        later(() => {
-          fly(`<div class="chip">£${e.amt}m</div>`, rectOf(seatEl(e.from)), rectOf(seatEl(e.to)), { s0: .8, s1: 1, rot: 0, dur: 750, fade: true });
-          floatText(e.from, `−£${e.amt}m`, "minus"); pulse(e.from, "hit");
-          setTimeout(() => { floatText(e.to, `+£${e.amt}m`, "plus"); pulse(e.to, "gain"); }, delay(600));
-        }, 450);
-      } else if (e.type === "prop") {
-        if (e.from === ME) { toast(`${S.players[e.to].name} took ${C(e.card).name}`, "bad"); beep("pay"); }
-        const c = C(e.card), g = c.kind === "prop" ? GROUPS[c.group].color : "var(--warn)";
-        later(() => {
-          fly(`<div class="chip prop" style="--g:${g}">${esc(c.name)}</div>`, rectOf(seatEl(e.from)), rectOf(seatEl(e.to)), { s0: .8, rot: 0, dur: 800, fade: true });
-          pulse(e.from, "hit");
-        }, 500);
-      } else if (e.type === "steal") {
-        if (e.from === ME) { toast(`${S.players[e.to].name} took a development`, "bad"); beep("pay"); }
-        later(() => { fly(`<div class="chip prop">Whole development</div>`, rectOf(seatEl(e.from)), rectOf(seatEl(e.to)), { s0: .8, rot: 0, dur: 900, fade: true }); pulse(e.from, "hit"); }, 600);
-      } else if (e.type === "blocked") {
-        beep("block");
-        later(() => { const z = $("#playZone .pz-card"); if (z) z.insertAdjacentHTML("beforeend", `<div class="stamp">BLOCKED</div>`); }, 700);
-      } else if (e.type === "turn") {
-        S.recent = S.recent || {}; if (e.p !== ME) S.recent[e.p] = [];
-        if (e.p === ME && lastTurnShown !== S.turnCount) { lastTurnShown = S.turnCount; beep("turn"); }
+      if (e.type === "turn") {
+        if (e.p === ME && lastTurnShown !== S.turnCount) { lastTurnShown = S.turnCount; }
         turnStart = true;
         const n = e.n || 0;
         later(() => {
-          banner(e.p);
-          const to = e.p === ME ? rectOf($("#hand")) : rectOf(seatEl(e.p));
-          for (let i = 0; i < Math.min(n, 5); i++) setTimeout(() => fly(`<div class="cardback"></div>`, rectOf($("#deckPile")), to, { s0: 1, s1: .7, rot: 8, dur: 600, fade: true }), delay(300 + i * 140));
-        }, 1300);
+          if (DL && DL.steps.length) { PREV = { pid: DL.pid, steps: DL.steps }; LAST[DL.pid] = PREV; }
+          DL = { pid: e.p, drew: n, steps: [], cur: null };
+          beep("turn");
+          render(); drawStage(true);
+          const to = rectOf(e.p === ME ? $("#hand") : seatEl(e.p)), from = rectOf($("#stage"));
+          for (let i = 0; i < Math.min(n, 5); i++) setTimeout(() => fly(`<div class="card sm"><div class="cardback"></div></div>`, from, to, { s0: .9, s1: .5, dur: 600, fade: true }), delay(250 + i * 160));
+        }, PACE.intro * 0.4);
+      } else if (e.type === "play") {
+        const step = { card: e.card, verb: e.verb, detail: e.detail, targets: e.targets || [], res: [],
+          cost: e.verb === "Moved" ? 0 : /\(Rent Review\)$/.test(e.detail || "") ? 2 : 1 };
+        const from = e.p === ME && hr ? hr : null;
+        later(() => {
+          if (!DL || DL.pid !== e.p) DL = { pid: e.p, drew: null, steps: [], cur: null };
+          DL.steps.push(step); DL.cur = DL.steps.length - 1; DL.hide = true;
+          beep("play");
+          render(); drawStage(true);
+          const slot = $("#stCard");
+          fly(cardHTML(e.card, { div: true }), from || rectOf(seatEl(e.p)), rectOf(slot), { dur: 650, fit: true }).then(() => {
+            if (DL) DL.hide = false;
+            const sc = $("#stCard"); if (sc) sc.style.visibility = "";
+            if (step.targets.includes(ME) && e.p !== ME) pulse(ME, "hit");
+          });
+        }, PACE.cardIn);
+      } else if (e.type === "pay") {
+        later(() => {
+          if (e.to === ME) { addRes("plus", `${who(e.from)} paid you £${e.amt}m`); beep("cash"); }
+          else if (e.from === ME) { addRes("minus", `You paid £${e.amt}m to ${who(e.to)}`); beep("pay"); }
+          else addRes("", `${who(e.from)} paid ${who(e.to)} £${e.amt}m`);
+          fly(`<div class="chip">£${e.amt}m</div>`, rectOf(seatEl(e.from)), rectOf(seatEl(e.to)), { s0: .9, dur: 800, fade: true });
+          floatText(e.from, `−£${e.amt}m`, "minus"); pulse(e.from, "hit");
+          setTimeout(() => { floatText(e.to, `+£${e.amt}m`, "plus"); render(); }, delay(650));
+        }, PACE.res);
+      } else if (e.type === "prop") {
+        const c = C(e.card), g = c.kind === "prop" ? GROUPS[c.group].color : "var(--warn)";
+        later(() => {
+          addRes(e.from === ME ? "minus" : e.to === ME ? "plus" : "", e.from === ME ? `${who(e.to)} took ${esc(c.name)} from you` : `${who(e.to)} ${e.to === ME ? "get" : "gets"} ${esc(c.name)} from ${who(e.from)}`);
+          if (e.from === ME) beep("pay");
+          fly(`<div class="chip prop" style="--g:${g}">${esc(c.name)}</div>`, rectOf(seatEl(e.from)), rectOf(seatEl(e.to)), { s0: .9, dur: 850, fade: true });
+          pulse(e.from, "hit");
+          setTimeout(render, delay(700));
+        }, PACE.res);
+      } else if (e.type === "steal") {
+        later(() => {
+          addRes(e.from === ME ? "minus" : "", `${who(e.to)} took ${e.from === ME ? "your" : esc(S.players[e.from].name) + "'s"} whole development`);
+          if (e.from === ME) beep("pay");
+          fly(`<div class="chip prop">Whole development</div>`, rectOf(seatEl(e.from)), rectOf(seatEl(e.to)), { s0: .9, dur: 900, fade: true });
+          pulse(e.from, "hit"); setTimeout(render, delay(700));
+        }, PACE.res + 200);
+      } else if (e.type === "objection") {
+        later(() => {
+          addRes("blk", `${who(e.p)} played a Planning Objection`);
+          beep("block");
+          fly(`<div class="chip" style="background:#FF6B6F">Objection!</div>`, rectOf(seatEl(e.p)), rectOf($("#stCard") || $("#stage")), { s0: .9, dur: 700, fade: true });
+        }, PACE.res);
+      } else if (e.type === "blocked") {
+        later(() => addRes("blk", e.p === ME ? "Blocked: it doesn't apply to you" : `Blocked: it doesn't apply to ${who(e.p)}`), PACE.res);
       } else if (e.type === "win") beep("win");
-      else if (["bank", "place", "action"].includes(e.type)) beep("play");
-      if (e.type === "play") {
-        if (e.p !== ME) { S.recent = S.recent || {}; (S.recent[e.p] = S.recent[e.p] || []).push({ card: e.card, verb: e.verb, detail: e.detail, targets: e.targets }); }
-        const hr = handRect;
-        later(() => { const keep = handRect; handRect = hr; animatePlay(e.p, e.card, e.verb, e.detail, e.targets.includes(ME)); handRect = keep; }, 900);
-      }
-      if (e.type === "objection") {
-        const oc = CARDS.find((c) => c.act === "objection").id;
-        later(() => animatePlay(e.p, oc, "Planning Objection", e.p === ME ? "You blocked it" : "Blocks the action", false), 900);
-      }
     }
     S.events = [];
     handRect = null;
@@ -362,28 +403,36 @@
     tick();
     return r.ok;
   }
+  // Each AI step waits for the animations already queued, then leaves time to read the result.
+  const wait = (ms) => fxLeft() + delay(ms);
+  function aiStep() {
+    if (!aiPending()) return;
+    if (S.prompt) { const pid = S.prompt.player; act(pid, AI.respond(S, pid)); return; }
+    turnStart = false;
+    act(S.turn, AI.move(S, S.turn));
+  }
   function tick() {
     clearTimeout(timer);
     render();
-    if (S.winner != null) { timer = setTimeout(showWin, fxLeft() + 900); return; }
-    const wait = (ms) => Math.max(delay(ms), fxLeft() + delay(250));
+    if (S.winner != null) { timer = setTimeout(showWin, fxLeft() + delay(1200)); return; }
+    if (paused && aiPending()) return;
     if (S.prompt) {
       const pid = S.prompt.player;
-      if (pid === ME) { timer = setTimeout(showPrompt, fxLeft() + 250); return; }
-      timer = setTimeout(() => act(pid, AI.respond(S, pid)), wait(1200));
+      if (pid === ME) { timer = setTimeout(showPrompt, fxLeft() + 300); return; }
+      timer = setTimeout(() => act(pid, AI.respond(S, pid)), wait(PACE.respond));
       return;
     }
     if (S.turn !== ME) {
-      // AI plays are paced so each card can be followed: a pause as the turn starts, then one play at a time.
       const pid = S.turn, start = turnStart;
       turnStart = false;
       timer = setTimeout(() => {
         const m = AI.move(S, pid);
-        const ms = (m.type === "end" ? 900 : 1900) + (start ? 1200 : 0);
+        const ms = start ? PACE.intro : m.type === "end" ? PACE.end : PACE.play;
         timer = setTimeout(() => act(pid, m), Math.max(0, wait(ms) - 40));
       }, 40);
     } else turnStart = false;
   }
+  function setPaused(v) { paused = v; if (!v) tick(); else { clearTimeout(timer); render(); } }
   function save() { if (S && S.winner == null) store.set("save", S); else store.del("save"); }
 
   // ---------- sheet ----------
@@ -540,7 +589,7 @@
   function oppFlow(pid) {
     const p = S.players[pid];
     openSheet(`<h2>${esc(p.name)}</h2><p class="sub">${LEVEL_NAME[p.level]} AI · £${E.cashTotal(p)}m cash (£${E.bankTotal(p)}m bank) · ${E.devCount(p)}/3 developments · ${p.hand.length} cards in hand</p>
-      ${((S.recent && S.recent[pid]) || []).length ? `<div class="sect">${S.turn === pid ? "This turn" : "Last turn"}</div><div class="opts">${S.recent[pid].map((x) => `<div class="opt" style="cursor:default">${cardHTML(x.card, { div: true, sm: true })}<span>${esc(x.verb)} ${esc(C(x.card).name)}<small>${esc(x.detail || "")}</small></span></div>`).join("")}</div>` : ""}
+      ${(() => { const L = DL && DL.pid === pid && DL.steps.length ? [DL, "This turn"] : PREV && PREV.pid === pid ? [PREV, "Last turn"] : (LAST[pid] ? [LAST[pid], "Their last turn"] : null); return L ? `<div class="sect">${L[1]}</div><div class="opts">${L[0].steps.map((x) => `<div class="opt" style="cursor:default">${cardHTML(x.card, { div: true, sm: true })}<span>${headline(pid, x)}<small>${detailOf(x)}</small></span></div>`).join("")}</div>` : ""; })()}
       <div class="sect">Developments</div>
       <div class="sets">${p.sets.length ? p.sets.map((x) => setTile(x, pid)).join("") : `<div class="empty">No properties yet.</div>`}</div>
       <div class="sect">Bank</div><div class="grid">${p.bank.length ? p.bank.map((id) => cardHTML(id, { div: true, sm: true })).join("") : `<div class="empty">Empty.</div>`}</div>
@@ -690,18 +739,18 @@
   }
   function helpBasics() {
     return `<p class="sub">Be the first to own <b>3 completed developments</b> in different groups <b>and</b> have <b>£20m in cash cards</b> in your bank at the same time.</p>
-      <h3>The table</h3>
-      ${fig("table", "", "The game table, numbered", "table-phone")}
-      ${keys(["Your opponents sit around the table and play in turn: left, top, then right. Tap a seat to see their developments, bank and last turn.",
-        "The middle of the table shows the last card played, who played it and what it did.",
-        "Your seat: developments completed and cash towards £20m. Tap the cash for your bank.",
+      <h3>The screen</h3>
+      ${fig("table", "", "The game screen, numbered", "table-phone")}
+      ${keys(["Your opponents, in playing order: cash, developments completed (of 3), cards in hand, and a small bar for each set they're building. The one playing turns solid colour. Tap one to see their developments, bank and last turn.",
+        "The play panel: whose turn it is and the card just played, in plain words, with what happened (who paid whom, who blocked it). The numbered list underneath is every play this turn.",
+        "Your goals: developments completed (of 3) and cash towards £20m. Tap the cash to see your bank.",
         "Your developments. Tap one for its rent, or to move a wildcard.",
         "Your hand. Tap a card to see what you can do with it.",
         "End your turn when you're done. The dots show how many plays you have left."])}
       <h3>Whose turn is it?</h3>
       ${fig("turn", "", "An opponent's turn")}
-      ${keys(["The player whose turn it is glows and shows Playing. A banner with their name crosses the table as each turn starts.", "The header always names whose turn it is.", "Each card they play flies from their seat to the middle and stays there until the next play. A red outline and Targets you mean it's aimed at you."])}
-      <p>Too fast or too slow? Change <b>Game speed</b> in the menu (top left).</p>
+      ${keys(["The player whose turn it is turns solid colour, and the play panel takes on their colour.", "The header always names whose turn it is.", "Each card they play flies from their chip into the panel and stays there for a few seconds.", "What it did: red is money or property you lost, green is what you gained, yellow is a block. Aimed at you means it targets you.", "Every play this turn, numbered. When a new turn starts, the panel sums up the last one.", "Pause stops the AI. Tap Next to see one play at a time, or Resume."])}
+      <p>Too fast or too slow? Change <b>Game speed</b> in the menu (top left). Normal leaves each AI play on screen for about 3.5 seconds; Slow for about 5.</p>
       <h3>Your turn</h3><ul><li>Draw 2 cards (5 if your hand is empty).</li><li>Make up to 3 plays: bank a card, place a property or play an action.</li><li>Moving a wildcard between its groups is free.</li><li>End your turn with 7 cards or fewer. On the game's opening turn the first player draws 1 card and makes 2 plays.</li></ul>
       <div class="shots2">${fig("play", "Tap a card to see your options.", "Options for a card")}${fig("rent", "Then choose how to play it, here which set to charge rent for.", "Choosing a set to charge rent for")}</div>
       <h3>Paying</h3><ul><li>Debts come out of your bank first; when amounts tie, action cards go before cash.</li><li>If your bank can't cover a debt, you pay the rest in properties of your choice. No change is given.</li><li>Cards in your hand are never taken. If a development is broken up, its upgrades go to the owner's bank.</li></ul>
@@ -745,7 +794,8 @@
       <button class="opt top" data-a="rules">How to play<small>The table, your turn, paying and blocking, with screenshots</small></button>
       <button class="opt top" data-a="cards">Card glossary<small>Every card and what it does</small></button>
       <button class="opt" data-a="resume">Resume</button>
-      <button class="opt" data-a="speed">Game speed<small>How long each AI play stays on the table</small><span class="r">${SPEED_NAME[sp]}</span></button>
+      <button class="opt" data-a="speed">Game speed<small>How long each AI play stays on screen</small><span class="r">${SPEED_NAME[sp]}</span></button>
+      <button class="opt" data-a="pause">${paused ? "Resume AI play" : "Pause AI play"}<small>Step through AI turns one play at a time with Next</small></button>
       <button class="opt" data-a="quit">Leave game<small>Your game is saved. Continue it from the start screen.</small></button></div>`, (sh) => {
       sh.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => {
         const a = b.dataset.a;
@@ -753,7 +803,8 @@
         if (a === "speed") { store.set("speed", order[(order.indexOf(sp) + 1) % 3]); showMenu(); }
         if (a === "rules") showHelp("basics");
         if (a === "cards") showHelp("cards");
-        if (a === "quit") { closeSheet(true); clearTimeout(timer); showStart(); }
+        if (a === "quit") { closeSheet(true); clearTimeout(timer); clearFx(); showStart(); }
+        if (a === "pause") { closeSheet(); setPaused(!paused); }
       }));
     });
   }
@@ -782,7 +833,8 @@
     S = E.newGame({ seed, players, first });
     S.daily = !!daily;
     S.log.unshift({ t: `${daily ? "Daily deal" : "New game"}: ${players[first].name} goes first.`, p: -1, n: 0 });
-    winShown = false; seenHand = new Set(); lastTurnShown = -1;
+    winShown = false; seenHand = new Set(); lastTurnShown = -1; DL = null; PREV = null; LAST = {}; paused = false;
+    clearTimeout(timer); clearFx();
     enterGame();
   }
   function todayStr() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
@@ -798,7 +850,8 @@
   $("#btnContinue").addEventListener("click", () => {
     const saved = store.get("save", null);
     if (!saved || saved.v !== 3) return;
-    S = saved; S.events = []; winShown = false; seenHand = new Set(); lastTurnShown = S.turnCount;
+    S = saved; S.events = []; winShown = false; seenHand = new Set(); lastTurnShown = S.turnCount; DL = null; PREV = null; LAST = {}; paused = false;
+    clearTimeout(timer); clearFx();
     lastOpts = { opps: S.players.length - 1, level: S.players[1].level, name: S.players[0].name };
     enterGame();
   });
@@ -808,9 +861,12 @@
   // ---------- game screen wiring (delegated) ----------
   $("#hand").addEventListener("click", (e) => { const b = e.target.closest(".card"); if (b) cardFlow(+b.dataset.id); });
   $("#mySets").addEventListener("click", (e) => { const b = e.target.closest(".set"); if (b) setFlow(+b.dataset.sid, ME); });
-  $("#table").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-opp]"); if (b) return oppFlow(+b.dataset.opp);
-    if (e.target.closest("#gBank")) bankFlow(); else if (e.target.closest("#gDev")) showRules();
+  $("#opps").addEventListener("click", (e) => { const b = e.target.closest("[data-opp]"); if (b) oppFlow(+b.dataset.opp); });
+  $("#goals").addEventListener("click", (e) => { if (e.target.closest("#gBank")) bankFlow(); else if (e.target.closest("#gDev")) showRules(); });
+  $("#stage").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-st]"); if (!b || !S) return;
+    if (b.dataset.st === "pause") setPaused(!paused);
+    if (b.dataset.st === "next") aiStep();
   });
   $("#btnEnd").addEventListener("click", () => { if (S && S.turn === ME) act(ME, { type: "end" }); });
   $("#btnRules").addEventListener("click", showRules);
@@ -830,5 +886,5 @@
   showStart();
 
   // debug hook for automated checks
-  window.BG27 = { get state() { return S; }, set state(v) { S = v; }, act, cardHTML, seenHand: (ids) => { seenHand = new Set(ids); }, startGame, render, cardFlow, actionFlow, showPrompt, showWin, showHelp, showPlay, banner, stop: () => clearTimeout(timer) };
+  window.BG27 = { get state() { return S; }, set state(v) { S = v; }, act, cardHTML, seenHand: (ids) => { seenHand = new Set(ids); }, startGame, render, cardFlow, actionFlow, showPrompt, showWin, showHelp, drawStage, setPaused, stageSet: (dl, prev) => { DL = dl; PREV = prev || null; render(); }, stop: () => { clearTimeout(timer); clearFx(); } };
 }
