@@ -431,3 +431,47 @@ button.card:hover { transform: translateY(-6px); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- pause button and paused sheet ---------- */
+.icon.pz .p-pl { display: none; fill: currentColor; stroke: none; }
+.icon.pz.on { background: #FFC145; color: #1A1400; }
+.icon.pz.on .p-ii { display: none; }
+.icon.pz.on .p-pl { display: block; }
+.pz-head { display: flex; align-items: center; gap: 12px; }
+.pz-head h2 { margin: 0; }
+.pz-ic { width: 44px; height: 44px; border-radius: 14px; background: #FFC145; color: #1A1400; display: grid; place-items: center; flex: none; }
+.pz-ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+.pz-acts { display: grid; gap: 10px; margin-top: 16px; }
+.pz-acts .btn { width: 100%; min-height: 50px; border-radius: 14px; }
+
+/* ---------- payment receipt ---------- */
+.rc-head { display: flex; align-items: center; gap: 12px; }
+.rc-head h2 { margin: 0 0 2px; }
+.rc-head .sub { margin: 0; }
+.rc-ic { flex: none; min-width: 64px; height: 44px; padding: 0 10px; border-radius: 14px; background: rgba(255, 90, 95, .16); color: #FF6B6F; font-weight: 800; font-size: 16px; display: grid; place-items: center; }
+.rc-sum { margin: 14px 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--s2); font-size: 14px; line-height: 1.45; }
+.rc-g { margin: 12px 0; }
+.rc-l { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--mute); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
+.rc-l b { color: #FF6B6F; }
+.rc-cards { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.rc-c { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.rc-c .card.sm { --cw: 64px; --ch: 88px; }
+.rc-c .card.sm .rents, .rc-c .card.sm .cs { display: none; }
+.rc-c .card.sm.money .big { font-size: 18px; }
+.rc-c small { font-size: 11px; color: var(--mute); max-width: 72px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-bal { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.rc-b { padding: 10px 12px; border-radius: 12px; background: var(--s2); }
+.rc-b span { display: block; font-size: 12px; color: var(--mute); }
+.rc-b b { font-size: 16px; }
+.rc-b em { font-style: normal; color: var(--mute); }
+.rc-b .bar { height: 6px; border-radius: 3px; background: var(--s3); margin-top: 6px; overflow: hidden; }
+.rc-b .bar i { display: block; height: 100%; background: #3DDC97; border-radius: 3px; }
+/* Phones: help lives in the Menu, which leaves room for Pause and the turn pill. */
+@media (max-width: 500px) { #btnRules { display: none; } }
+.rc-n { margin: 6px 0 0; font-size: 12px; color: var(--mute); }
+@media (max-width: 500px) {
+  .rc-c .card.sm { --cw: 56px; --ch: 76px; }
+  .rc-c .card.sm .cn { font-size: 10px; }
+  .rc-sum { margin: 12px 0 8px; font-size: 13px; }
+  .rc-bal { margin-top: 10px; }
+}

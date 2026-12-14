@@ -23,6 +23,7 @@ the game, the first player draws 1 card instead of 2 and makes 2 plays instead o
   overpay as little as possible; when two choices overpay equally, action cards go before cash.
 - If your bank can't cover a debt, it all goes, and you choose properties to cover the rest.
 - No change is given. If you can't cover a debt, you pay everything you have. Cards in your hand are never taken.
+- After you pay, a receipt shows what you owed, every card you handed over (cash, banked actions, property), any overpayment and your cash and bank before and after. The game waits until you tap OK.
 - If a development is broken up, its upgrades go to the owner's bank.
 
 ## Groups

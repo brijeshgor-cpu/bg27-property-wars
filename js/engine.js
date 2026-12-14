@@ -145,17 +145,19 @@
     const P = s.players[from], R = s.players[to];
     const bt = E.bankTotal(P);
     if (amount <= 0) return true;
+    ev(s, { type: "debt", from, to, amt: amount });
     let paid = 0;
     if (bt >= amount) {
       const ids = pickBank(P.bank, amount);
       ids.forEach((id) => { P.bank.splice(P.bank.indexOf(id), 1); R.bank.push(id); paid += C(id).value; });
       log(s, P.name + " paid " + R.name + " £" + paid + "m.", from);
-      ev(s, { type: "pay", from, to, amt: paid });
+      ev(s, { type: "pay", from, to, amt: paid, cards: ids });
       s.stats.rentPaid += paid;
       return true;
     }
+    const all = P.bank.slice();
     P.bank.forEach((id) => R.bank.push(id)); paid = bt; P.bank = [];
-    if (paid) { ev(s, { type: "pay", from, to, amt: paid }); s.stats.rentPaid += paid; }
+    if (paid) { ev(s, { type: "pay", from, to, amt: paid, cards: all }); s.stats.rentPaid += paid; }
     const remaining = amount - bt;
     const payable = E.tableCards(P).filter((id) => C(id).value > 0);
     if (bankOnly || !payable.length) {
@@ -163,19 +165,19 @@
       return true;
     }
     if (sum(payable, (id) => C(id).value) <= remaining) {
-      payable.forEach((id) => giveProp(s, P, R, id));
+      payable.forEach((id) => giveProp(s, P, R, id, true));
       log(s, P.name + " paid £" + paid + "m and every property: " + payable.map((id) => C(id).name).join(", ") + ".", from);
       return true;
     }
     s.prompt = { kind: "pay", player: from, to, remaining, paidCash: paid };
     return false;
   }
-  function giveProp(s, P, R, id) {
+  function giveProp(s, P, R, id, pay) {
     const set = E.setOf(P, id);
     const group = set.group;
     removeFromTable(s, P, id);
     addToTable(s, R, id, group);
-    ev(s, { type: "prop", from: P.id, to: R.id, card: id });
+    ev(s, { type: "prop", from: P.id, to: R.id, card: id, pay: !!pay });
   }
 
   // ---------- validation helpers used by UI and AI ----------
@@ -424,7 +426,7 @@
       const tot = sum(ids, (id) => C(id).value);
       if (tot < pr.remaining && ids.length < payable.length) return err("Not enough: choose £" + pr.remaining + "m or more");
       const R = s.players[pr.to];
-      ids.forEach((id) => giveProp(s, p, R, id));
+      ids.forEach((id) => giveProp(s, p, R, id, true));
       log(s, p.name + " paid " + R.name + (pr.paidCash ? " £" + pr.paidCash + "m and " : " ") + ids.map((id) => C(id).name).join(", ") + ".", p.id);
       s.prompt = null;
       if (s.action) { step(s); } else checkWin(s);

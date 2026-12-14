@@ -103,6 +103,8 @@
   // The stage shows a display log, changed only on the animation timeline, so it never runs ahead of what you've seen.
   // DL = { pid, drew, steps: [{ card, verb, detail, targets, cost, res: [{ c, t }] }], cur, hide }
   let DL = null, PREV = null, LAST = {}, paused = false;
+  // Payment receipt: RC collects what you hand over for one debt; rcOpen holds the AI until you've read it.
+  let RC = null, rcOpen = false, lastPlayEv = null;
   const shownTurn = () => (S.winner != null ? S.winner : DL ? DL.pid : S.turn);
   const aiPending = () => S && S.winner == null && (S.prompt ? S.prompt.player !== ME : S.turn !== ME);
 
@@ -146,6 +148,7 @@
     $("#handbar").classList.toggle("myturn", mine && S.winner == null);
     setHTML($("#plays"), mine && S.winner == null ? [0, 1, 2].map((i) => `<i class="${i < used ? "used" : ""}"></i>`).join("") + `<span>&nbsp;${BG.PLAYS - used} ${BG.PLAYS - used === 1 ? "play" : "plays"} left</span>` : `<span>Your hand · ${me.hand.length}</span>`);
     setHTML($("#hint"), hint());
+    const pb = $("#btnPause"); pb.classList.toggle("on", paused); pb.setAttribute("aria-label", paused ? "Paused: tap to resume" : "Pause");
     $("#btnEnd").disabled = !(mine && !S.prompt && !S.action && S.winner == null);
     $("#btnEnd").classList.toggle("primary", mine && !S.prompt);
 
@@ -336,6 +339,7 @@
           for (let i = 0; i < Math.min(n, 5); i++) setTimeout(() => fly(`<div class="card sm"><div class="cardback"></div></div>`, from, to, { s0: .9, s1: .5, dur: 600, fade: true }), delay(250 + i * 160));
         }, PACE.intro * 0.4);
       } else if (e.type === "play") {
+        lastPlayEv = e;
         const step = { card: e.card, verb: e.verb, detail: e.detail, targets: e.targets || [], res: [],
           cost: e.verb === "Moved" ? 0 : /\(Rent Review\)$/.test(e.detail || "") ? 2 : 1 };
         const from = e.p === ME && hr ? hr : null;
@@ -351,16 +355,21 @@
             if (step.targets.includes(ME) && e.p !== ME) pulse(ME, "hit");
           });
         }, PACE.cardIn);
+      } else if (e.type === "debt") {
+        if (e.from === ME) RC = { to: e.to, owe: e.amt, cards: [], props: [], why: lastPlayEv, cash1: null, bank1: null };
       } else if (e.type === "pay") {
+        if (e.from === ME && RC) RC.cards.push(...(e.cards || []));
+        const what = e.cards && e.cards.length ? `: ${e.cards.map(cardWord).join(", ")}` : "";
         later(() => {
-          if (e.to === ME) { addRes("plus", `${who(e.from)} paid you £${e.amt}m`); beep("cash"); }
-          else if (e.from === ME) { addRes("minus", `You paid £${e.amt}m to ${who(e.to)}`); beep("pay"); }
-          else addRes("", `${who(e.from)} paid ${who(e.to)} £${e.amt}m`);
+          if (e.to === ME) { addRes("plus", `${who(e.from)} paid you £${e.amt}m${what}`); beep("cash"); }
+          else if (e.from === ME) { addRes("minus", `You paid ${who(e.to)} £${e.amt}m${what}`); beep("pay"); }
+          else addRes("", `${who(e.from)} paid ${who(e.to)} £${e.amt}m${what}`);
           fly(`<div class="chip">£${e.amt}m</div>`, rectOf(seatEl(e.from)), rectOf(seatEl(e.to)), { s0: .9, dur: 800, fade: true });
           floatText(e.from, `−£${e.amt}m`, "minus"); pulse(e.from, "hit");
           setTimeout(() => { floatText(e.to, `+£${e.amt}m`, "plus"); render(); }, delay(650));
         }, PACE.res);
       } else if (e.type === "prop") {
+        if (e.pay && e.from === ME && RC) RC.props.push(e.card);
         const c = C(e.card), g = c.kind === "prop" ? GROUPS[c.group].color : "var(--warn)";
         later(() => {
           addRes(e.from === ME ? "minus" : e.to === ME ? "plus" : "", e.from === ME ? `${who(e.to)} took ${esc(c.name)} from you` : `${who(e.to)} ${e.to === ME ? "get" : "gets"} ${esc(c.name)} from ${who(e.from)}`);
@@ -388,6 +397,40 @@
     }
     S.events = [];
     handRect = null;
+    // Show the receipt once the debt is settled (not while you're still choosing properties to pay with).
+    if (RC && !(S.prompt && S.prompt.kind === "pay" && S.prompt.player === ME)) {
+      const r = RC; RC = null; rcOpen = true;
+      r.cash1 = E.cashTotal(S.players[ME]); r.bank1 = E.bankTotal(S.players[ME]);
+      later(() => showReceipt(r), PACE.res + 400);
+    }
+  }
+  function cardWord(id) {
+    const c = C(id);
+    return c.kind === "money" ? `£${c.value}m cash` : `${esc(c.name)} (£${c.value}m)`;
+  }
+  function showReceipt(r) {
+    const tot = (ids) => ids.reduce((t, id) => t + C(id).value, 0);
+    const cash = r.cards.filter((id) => C(id).kind === "money"), other = r.cards.filter((id) => C(id).kind !== "money");
+    const paid = tot(r.cards) + tot(r.props), cash0 = r.cash1 + tot(cash), bank0 = r.bank1 + tot(r.cards);
+    const name = esc(S.players[r.to].name);
+    let why = "";
+    if (r.why && r.why.p === r.to) why = `${name} played <b>${esc(C(r.why.card).name)}</b>${r.why.detail ? `: ${esc(forMe(r.why.detail, r.why.targets || []))}` : ""}.`;
+    const extra = paid - r.owe;
+    const sum = paid === 0 ? `You owed £${r.owe}m but had nothing to pay with, so the debt is cancelled.`
+      : paid < r.owe ? `You owed £${r.owe}m and paid £${paid}m: everything you had. The rest is cancelled.`
+      : extra > 0 ? `You owed £${r.owe}m and paid £${paid}m. No change is given, so £${extra}m extra went to ${name}.`
+      : `You owed £${r.owe}m and paid exactly £${paid}m.`;
+    const tile = (id, tag) => `<div class="rc-c">${cardHTML(id, { div: true, sm: true })}<small>${tag}</small></div>`;
+    const tiles = cash.map((id) => tile(id, "Cash")).concat(other.map((id) => tile(id, "Action")), r.props.map((id) => tile(id, "Property")));
+    const bar = (v) => `<i style="width:${Math.min(100, (v / BG.WIN_CASH) * 100)}%"></i>`;
+    openSheet(`<div class="rc-head"><span class="rc-ic">−£${paid}m</span><div><h2>You paid ${name} £${paid}m</h2>${why ? `<p class="sub">${why}</p>` : ""}</div></div>
+      <p class="rc-sum">${sum}</p>
+      ${tiles.length ? `<div class="rc-g"><div class="rc-l">What you handed over<b>£${paid}m</b></div><div class="rc-cards">${tiles.join("")}</div>${r.props.length ? `<p class="rc-n">Your bank didn&#39;t cover it, so property made up the rest.</p>` : ""}</div>` : ""}
+      <div class="rc-bal"><div class="rc-b"><span>Cash towards £20m</span><b>£${cash0}m <em>→</em> £${r.cash1}m</b><div class="bar">${bar(r.cash1)}</div></div>
+      <div class="rc-b"><span>Bank</span><b>£${bank0}m <em>→</em> £${r.bank1}m</b></div></div>
+      <div class="acts"><button class="btn primary" data-ok>OK, carry on</button></div>`, (sh) => {
+      sh.querySelector("[data-ok]").addEventListener("click", () => { closeSheet(true); rcOpen = false; tick(); });
+    }, true);
   }
 
   // ---------- game loop ----------
@@ -416,7 +459,7 @@
     clearTimeout(timer);
     render();
     if (S.winner != null) { timer = setTimeout(showWin, fxLeft() + delay(1200)); return; }
-    if (paused && aiPending()) return;
+    if ((paused || rcOpen) && aiPending()) return;
     if (S.prompt) {
       const pid = S.prompt.player;
       if (pid === ME) { timer = setTimeout(showPrompt, fxLeft() + 300); return; }
@@ -434,6 +477,25 @@
     } else turnStart = false;
   }
   function setPaused(v) { paused = v; if (!v) tick(); else { clearTimeout(timer); render(); } }
+  function showPause() {
+    const was = paused;
+    setPaused(true);
+    const ai = aiPending();
+    openSheet(`<div class="pz-head"><span class="pz-ic"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></span><h2>Paused</h2></div>
+      <p class="sub">${ai ? "The AI players are waiting. Resume to carry on, or step through one play at a time." : "Take your time. Nothing moves until you resume."}</p>
+      <div class="pz-acts"><button class="btn primary" data-p="go">Resume</button>
+      ${ai ? `<button class="btn" data-p="step">Next play only</button>` : ""}
+      <button class="btn" data-p="rules">How to play</button><button class="btn" data-p="quit">Quit to menu</button></div>`, (sh) => {
+      sh.querySelectorAll("[data-p]").forEach((b) => b.addEventListener("click", () => {
+        const a = b.dataset.p;
+        if (a === "go") { closeSheet(true); setPaused(false); }
+        if (a === "step") { closeSheet(true); aiStep(); }
+        if (a === "rules") { closeSheet(true); showHelp("basics"); }
+        if (a === "quit") { closeSheet(true); clearTimeout(timer); clearFx(); showStart(); }
+      }));
+    }, true);
+    void was;
+  }
   function save() { if (S && S.winner == null) store.set("save", S); else store.del("save"); }
 
   // ---------- sheet ----------
@@ -750,7 +812,7 @@
         "End your turn when you're done. The dots show how many plays you have left."])}
       <h3>Whose turn is it?</h3>
       ${fig("turn", "", "An opponent's turn")}
-      ${keys(["The player whose turn it is turns solid colour, and the play panel takes on their colour.", "The header always names whose turn it is.", "Each card they play flies from their chip into the panel and stays there for a few seconds.", "What it did: red is money or property you lost, green is what you gained, yellow is a block. Aimed at you means it targets you.", "Every play this turn, numbered. When a new turn starts, the panel sums up the last one.", "Pause stops the AI. Tap Next to see one play at a time, or Resume."])}
+      ${keys(["The player whose turn it is turns solid colour, and the play panel takes on their colour.", "The header always names whose turn it is.", "Each card they play flies from their chip into the panel and stays there for a few seconds.", "What it did: red is money or property you lost, green is what you gained, yellow is a block. Aimed at you means it targets you.", "Every play this turn, numbered. When a new turn starts, the panel sums up the last one.", "Pause stops the AI. Tap Next to see one play at a time, or Resume. The pause button at the top pauses the game at any time."])}
       <p>Too fast or too slow? Change <b>Game speed</b> in the menu (top left). Normal leaves each AI play on screen for about 3.5 seconds; Slow for about 5.</p>
       <h3>Your turn</h3><ul><li>Draw 2 cards (5 if your hand is empty).</li><li>Make up to 3 plays: bank a card, place a property or play an action.</li><li>Moving a wildcard between its groups is free.</li><li>End your turn with 7 cards or fewer. On the game's opening turn the first player draws 1 card and makes 2 plays.</li></ul>
       <div class="shots2">${fig("play", "Tap a card to see your options.", "Options for a card")}${fig("rent", "Then choose how to play it, here which set to charge rent for.", "Choosing a set to charge rent for")}</div>
@@ -833,7 +895,7 @@
     S = E.newGame({ seed, players, first });
     S.daily = !!daily;
     S.log.unshift({ t: `${daily ? "Daily deal" : "New game"}: ${players[first].name} goes first.`, p: -1, n: 0 });
-    winShown = false; seenHand = new Set(); lastTurnShown = -1; DL = null; PREV = null; LAST = {}; paused = false;
+    winShown = false; seenHand = new Set(); lastTurnShown = -1; DL = null; PREV = null; LAST = {}; paused = false; RC = null; rcOpen = false; lastPlayEv = null;
     clearTimeout(timer); clearFx();
     enterGame();
   }
@@ -850,7 +912,7 @@
   $("#btnContinue").addEventListener("click", () => {
     const saved = store.get("save", null);
     if (!saved || saved.v !== 4) return;
-    S = saved; S.events = []; winShown = false; seenHand = new Set(); lastTurnShown = S.turnCount; DL = null; PREV = null; LAST = {}; paused = false;
+    S = saved; S.events = []; winShown = false; seenHand = new Set(); lastTurnShown = S.turnCount; DL = null; PREV = null; LAST = {}; paused = false; RC = null; rcOpen = false; lastPlayEv = null;
     clearTimeout(timer); clearFx();
     lastOpts = { opps: S.players.length - 1, level: S.players[1].level, name: S.players[0].name };
     enterGame();
@@ -873,6 +935,7 @@
   $("#btnRules").addEventListener("click", showRules);
   $("#btnLog").addEventListener("click", showLog);
   $("#btnHome").addEventListener("click", showMenu);
+  $("#btnPause").addEventListener("click", () => { if (!S) return; if (paused && !$("#sheet").classList.contains("hidden")) return; paused ? setPaused(false) : showPause(); });
   const soundBtn = $("#btnSound");
   soundBtn.classList.toggle("muted", !sound);
   soundBtn.addEventListener("click", () => { sound = !sound; store.set("sound", sound); soundBtn.classList.toggle("muted", !sound); if (sound) beep("play"); });

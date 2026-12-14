@@ -19,7 +19,7 @@ It's a static site with no build step and no backend.
 | `js/cards.js` | Groups, rents, action cards and the deck list |
 | `js/engine.js` | Rules engine: pure state and moves, seeded RNG, no DOM |
 | `js/ai.js` | AI opponents (Easy, Normal, Shark): one- or two-play look-ahead on cloned states, using only public information and card counting |
-| `js/ui.js` | Interface: opponents row, play panel (the card just played, what it did, this turn's numbered plays, last turn's summary, Pause/Next), animations, pacing (Game speed in the menu), help, saves, stats and sound |
+| `js/ui.js` | Interface: opponents row, play panel (the card just played, what it did, this turn's numbered plays, last turn's summary, Pause/Next), payment receipts, pause button and paused screen, animations, pacing (Game speed in the menu), help, saves, stats and sound |
 | `css/style.css` | Flat, minimal dark design: solid-colour cards and player colours; phone, tablet and desktop |
 | `sim/simulate.js` | Headless AI-vs-AI balance runs |
 | `scripts/help_shots.cjs` | Rebuilds the help screenshots in `img/help/` (run after changing the look) |
