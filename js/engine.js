@@ -152,12 +152,12 @@
       ids.forEach((id) => { P.bank.splice(P.bank.indexOf(id), 1); R.bank.push(id); paid += C(id).value; });
       log(s, P.name + " paid " + R.name + " £" + paid + "m.", from);
       ev(s, { type: "pay", from, to, amt: paid, cards: ids });
-      s.stats.rentPaid += paid;
+      s.stats.rentPaid += paid; flow(s, from, to, paid);
       return true;
     }
     const all = P.bank.slice();
     P.bank.forEach((id) => R.bank.push(id)); paid = bt; P.bank = [];
-    if (paid) { ev(s, { type: "pay", from, to, amt: paid, cards: all }); s.stats.rentPaid += paid; }
+    if (paid) { ev(s, { type: "pay", from, to, amt: paid, cards: all }); s.stats.rentPaid += paid; flow(s, from, to, paid); }
     const remaining = amount - bt;
     const payable = E.tableCards(P).filter((id) => C(id).value > 0);
     if (bankOnly || !payable.length) {
@@ -172,7 +172,13 @@
     s.prompt = { kind: "pay", player: from, to, remaining, paidCash: paid };
     return false;
   }
+  // Money each player has paid and received (cash, banked cards and property handed over for debts).
+  function flow(s, from, to, v) {
+    const g = s.stats.gave || (s.stats.gave = {}), r = s.stats.got || (s.stats.got = {});
+    g[from] = (g[from] || 0) + v; r[to] = (r[to] || 0) + v;
+  }
   function giveProp(s, P, R, id, pay) {
+    if (pay) flow(s, P.id, R.id, C(id).value);
     const set = E.setOf(P, id);
     const group = set.group;
     removeFromTable(s, P, id);

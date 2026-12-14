@@ -726,6 +726,7 @@
       S.counted = true;
       st.played++; if (won) { st.won++; st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak); if (!st.best || S.round < st.best) st.best = S.round; } else st.streak = 0;
       store.set("stats", st); store.set("games", store.get("games", 0) + 1); store.del("save");
+      recordGame(won);
     }
     const me = meP();
     openSheet(`<div class="win"><div class="big ${won ? "" : "lose"}">${won ? "You win" : esc(w.name) + " wins"}</div>
@@ -736,6 +737,59 @@
       sh.querySelector("[data-again]").addEventListener("click", () => { closeSheet(true); startGame(lastOpts, false); });
       sh.querySelector("[data-menu]").addEventListener("click", () => { closeSheet(true); showStart(); });
     }, true);
+  }
+
+  // ---------- stats ----------
+  // Each finished game is kept in store "history" (newest first, last 300): the page below is built from it.
+  function recordGame(won) {
+    const me = meP(), w = S.players[S.winner], got = (S.stats.got || {}), gave = (S.stats.gave || {});
+    const h = store.get("history", []);
+    h.unshift({ d: Date.now(), won, w: w.name, r: S.round, n: S.players.length - 1, lv: S.players[1].level, daily: !!S.daily, to: !!S.timeout,
+      cash: E.cashTotal(me), bank: E.bankTotal(me), dev: E.devCount(me), wc: E.cashTotal(w), wd: E.devCount(w), got: got[ME] || 0, gave: gave[ME] || 0 });
+    store.set("history", h.slice(0, 300));
+  }
+  function showStats() {
+    const st = store.get("stats", { played: 0, won: 0, best: null, streak: 0, bestStreak: 0 });
+    const h = store.get("history", []), wins = h.filter((g) => g.won);
+    const avg = (a, f) => (a.length ? a.reduce((t, g) => t + f(g), 0) / a.length : null);
+    const f1 = (v) => (v == null ? "–" : (Math.round(v * 10) / 10).toString());
+    const pct = (w, p) => (p ? Math.round((w / p) * 100) + "%" : "–");
+    const tile = (v, l, c = "") => `<div class="sx-t ${c}"><b>${v}</b><small>${l}</small></div>`;
+    const top = `<div class="sx-tiles">${tile(st.played, "Played")}${tile(st.won, "Won", "g")}${tile(pct(st.won, st.played), "Win rate", "b")}
+      ${tile(st.streak, "Current streak", "y")}${tile(st.bestStreak, "Best streak", "y")}${tile(st.best ? "R" + st.best : "–", "Fastest win", "p")}</div>`;
+    let body;
+    if (!h.length) body = `<p class="sx-empty">Finish a game to start your records. Every game from now on is saved here: result, round, cash and money paid and received.</p>`;
+    else {
+      const most = wins.length ? Math.max(...wins.map((g) => g.cash)) : null;
+      const winBlock = `<h3>Your wins</h3><div class="sx-tiles">${tile(f1(avg(wins, (g) => g.r)), "Avg win round")}${tile(wins.length ? "£" + Math.round(avg(wins, (g) => g.cash)) + "m" : "–", "Avg cash at a win", "g")}
+        ${tile(most != null ? "£" + most + "m" : "–", "Best cash at a win", "g")}${tile(wins.length ? "£" + wins.reduce((t, g) => t + g.cash, 0) + "m" : "–", "Cash in all wins")}
+        ${tile("£" + Math.round(avg(h, (g) => g.got)) + "m", "Received a game", "b")}${tile("£" + Math.round(avg(h, (g) => g.gave)) + "m", "Paid out a game", "r")}</div>`;
+      const rounds = {}; wins.forEach((g) => { rounds[g.r] = (rounds[g.r] || 0) + 1; });
+      const rs = Object.keys(rounds).map(Number).sort((a, b) => a - b), mx = Math.max(1, ...Object.values(rounds));
+      const chart = wins.length ? `<h3>Round you won in</h3><div class="sx-bars">${rs.map((r) => `<div class="sx-bar"><i style="height:${(rounds[r] / mx) * 100}%"></i><b>${rounds[r]}</b><small>R${r}</small></div>`).join("")}</div>` : "";
+      const split = (key, label, order) => {
+        const g = {}; h.forEach((x) => { const k = key(x); (g[k] = g[k] || []).push(x); });
+        return order.filter((k) => g[k]).map((k) => { const a = g[k], w = a.filter((x) => x.won); return `<tr><td>${label(k)}</td><td>${a.length}</td><td>${w.length}</td><td>${pct(w.length, a.length)}</td><td>${f1(avg(w, (x) => x.r))}</td><td>${w.length ? "£" + Math.round(avg(w, (x) => x.cash)) + "m" : "–"}</td></tr>`; }).join("");
+      };
+      const table = `<h3>By opponents</h3><div class="sx-tw"><table class="sx-tab"><thead><tr><th></th><th>Games</th><th>Won</th><th>Rate</th><th>Round</th><th>Cash</th></tr></thead><tbody>
+        ${split((x) => x.lv, (k) => LEVEL_NAME[k] || k, ["easy", "normal", "shark"])}
+        ${split((x) => x.n, (k) => plural(+k, "opponent"), ["1", "2", "3"])}
+        ${split((x) => (x.daily ? "d" : "n"), (k) => (k === "d" ? "Daily deal" : "Regular game"), ["n", "d"])}</tbody></table></div><p class="rc-n">Round and Cash are averages over your wins.</p>`;
+      const fmt = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+      const recent = `<h3>Recent games</h3><div class="sx-list">${h.slice(0, 15).map((g) => `<div class="sx-g ${g.won ? "w" : "l"}"><span class="sx-r">${g.won ? "W" : "L"}</span>
+        <div><b>${g.won ? `Won in round ${g.r}` : `${esc(g.w)} won in round ${g.r}`}</b><small>${fmt(g.d)} · ${plural(g.n, "opponent")} · ${LEVEL_NAME[g.lv] || g.lv}${g.daily ? " · Daily" : ""}</small></div>
+        <div class="sx-m"><b>£${g.cash}m</b><small>${g.dev}/3 dev</small></div></div>`).join("")}</div>`;
+      body = winBlock + chart + table + recent + (h.length < st.played ? `<p class="note">Detailed records start from your first game after this update; the totals above include earlier games.</p>` : "");
+    }
+    openSheet(`<h2>Your stats</h2>${top}${body}<div class="acts"><button class="btn" data-reset>Reset stats</button><button class="btn primary" data-x>Close</button></div>`, (sh) => {
+      sh.classList.add("wide");
+      sh.querySelector("[data-x]").addEventListener("click", () => closeSheet());
+      const r = sh.querySelector("[data-reset]");
+      r.addEventListener("click", () => {
+        if (r.dataset.sure) { store.del("stats"); store.del("history"); showStats(); showStart(); return; }
+        r.dataset.sure = "1"; r.textContent = "Tap again to erase"; r.classList.add("danger");
+      });
+    });
   }
 
   // ---------- rules & log ----------
@@ -919,6 +973,7 @@
   });
   $("#btnRules0").addEventListener("click", showRules);
   $("#btnCards0").addEventListener("click", () => showHelp("cards"));
+  $("#btnStats0").addEventListener("click", showStats);
 
   // ---------- game screen wiring (delegated) ----------
   $("#hand").addEventListener("click", (e) => { const b = e.target.closest(".card"); if (b) cardFlow(+b.dataset.id); });
@@ -950,5 +1005,5 @@
   showStart();
 
   // debug hook for automated checks
-  window.BG27 = { get state() { return S; }, set state(v) { S = v; }, act, cardHTML, seenHand: (ids) => { seenHand = new Set(ids); }, startGame, render, cardFlow, actionFlow, showPrompt, showWin, showHelp, drawStage, setPaused, stageSet: (dl, prev) => { DL = dl; PREV = prev || null; render(); }, stop: () => { clearTimeout(timer); clearFx(); } };
+  window.BG27 = { get state() { return S; }, set state(v) { S = v; }, act, cardHTML, seenHand: (ids) => { seenHand = new Set(ids); }, startGame, render, cardFlow, actionFlow, showPrompt, showWin, showStats, showHelp, drawStage, setPaused, stageSet: (dl, prev) => { DL = dl; PREV = prev || null; render(); }, stop: () => { clearTimeout(timer); clearFx(); } };
 }
