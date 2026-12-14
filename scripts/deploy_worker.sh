@@ -9,6 +9,9 @@ files = {"/index.html": ("index.html", "text/html; charset=utf-8"), "/css/style.
 for f in ["cards", "engine", "ai", "ui"]:
     files[f"/js/{f}.js"] = (f"js/{f}.js", "application/javascript; charset=utf-8")
 m = {k: [open(p).read(), t] for k, (p, t) in files.items()}
+import base64, glob
+for p in sorted(glob.glob("img/**/*.webp", recursive=True)):
+    m["/" + p] = [base64.b64encode(open(p, "rb").read()).decode(), "image/webp", 1]
 open("/tmp/bg27-worker.js", "w").write("const F = " + json.dumps(m) + """;
 export default {
   async fetch(req) {
@@ -16,7 +19,8 @@ export default {
     if (p === "/" || p === "") p = "/index.html";
     const f = F[p];
     if (!f) return new Response("Not found", { status: 404 });
-    return new Response(f[0], { headers: { "content-type": f[1], "cache-control": "public, max-age=300" } });
+    const body = f[2] ? Uint8Array.from(atob(f[0]), (c) => c.charCodeAt(0)) : f[0];
+    return new Response(body, { headers: { "content-type": f[1], "cache-control": "public, max-age=300" } });
   },
 };
 """)

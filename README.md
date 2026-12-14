@@ -4,7 +4,7 @@ A London property trading card game for one player against 1–4 AI opponents. I
 with its own deck, rules and look. Win by owning **3 completed developments** and having **£20m in cash cards** banked at the same time.
 
 - **Play:** open `index.html` through any static server (`python3 -m http.server`), or host the folder as-is.
-- **Rules:** [RULES.md](RULES.md) (also in the game under "?").
+- **Rules:** [RULES.md](RULES.md). In the game, How to play and the Card glossary (with screenshots) are at the top of the start screen and the menu.
 - **Balance:** [BALANCE.md](BALANCE.md), from AI-vs-AI simulations (`node sim/simulate.js 400 4`).
 
 ## Hosting
@@ -19,8 +19,9 @@ It's a static site with no build step and no backend.
 | `js/cards.js` | Groups, rents, action cards and the deck list |
 | `js/engine.js` | Rules engine: pure state and moves, seeded RNG, no DOM |
 | `js/ai.js` | AI opponents (Easy, Normal, Shark): one- or two-play look-ahead on cloned states, using only public information and card counting |
-| `js/ui.js` | Interface, game loop, saves, stats and sound |
-| `css/style.css` | Dark, minimal design; phone, tablet and desktop |
+| `js/ui.js` | Interface: players seated around a table, card animations, pacing (Game speed in the menu), help, saves, stats and sound |
+| `css/style.css` | Colourful dark design with a felt table; phone, tablet and desktop |
 | `sim/simulate.js` | Headless AI-vs-AI balance runs |
+| `scripts/help_shots.cjs` | Rebuilds the help screenshots in `img/help/` (run after changing the look) |
 
 Saves, stats and settings are kept in the browser's `localStorage` (`bg27.*`).

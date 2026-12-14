@@ -92,7 +92,7 @@
     if (opening) s.plays = 1;
     const n = draw(s, p, p.hand.length === 0 ? 5 : opening ? 1 : 2);
     log(s, p.name + " drew " + n + " card" + (n === 1 ? "" : "s") + ".", p.id);
-    ev(s, { type: "turn", p: p.id });
+    ev(s, { type: "turn", p: p.id, n });
   }
 
   // ---------- table management ----------
