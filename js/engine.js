@@ -59,7 +59,7 @@
   E.newGame = function (opts) {
     const s = {
       v: 4, seed: opts.seed >>> 0, rng: opts.seed >>> 0,
-      players: opts.players.map((p, i) => ({ id: i, name: p.name, ai: !!p.ai, level: p.level || "normal", hand: [], bank: [], sets: [] })),
+      players: opts.players.map((p, i) => ({ id: i, name: p.name, ai: !!p.ai, level: p.level || "normal", style: p.style || null, hand: [], bank: [], sets: [] })),
       deck: BG.DECK_IDS.slice(), discard: [],
       turn: 0, plays: 0, phase: "play", action: null, prompt: null, winner: null, timeout: false,
       turnCount: 0, round: 1, nextSid: 1, log: [], events: [], stats: { rentPaid: 0, acts: {}, banked: {}, blocked: 0 },

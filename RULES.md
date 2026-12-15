@@ -82,3 +82,20 @@ never reached it.
 - After the first visit the game works without a connection (a service worker keeps a copy). Updates arrive the next
   time it opens online.
 
+## Opponents
+Each game picks 1–3 opponents at random from ten personalities; no two in a game share a style. Styles sit on top of
+the difficulty (Easy, Normal, Shark). Defined in `js/ai.js` (`STYLES`).
+
+| Name | Style | Plays like |
+|---|---|---|
+| Ava | The Raider | Takes properties whenever she can |
+| Kofi | The Banker | Banks cash early and races to £20m |
+| Priya | The Builder | Completes developments and upgrades them; rarely attacks |
+| Leo | The Landlord | Charges rent at every chance, often doubled |
+| Mei | The Guardian | Keeps Planning Objections, blocks often, rarely attacks |
+| Tom | The Hustler | Sends Bailiff Notices and Service Charges |
+| Zara | The Hunter | Goes after whoever is winning |
+| Sam | The Gambler | Takes risks and draws extra cards |
+| Nia | The Collector | Starts lots of groups and plays wildcards cleverly |
+| Omar | The Rival | Aims most attacks at you |
+

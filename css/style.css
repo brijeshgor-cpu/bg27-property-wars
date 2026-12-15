@@ -551,3 +551,14 @@ button.card:hover { transform: translateY(-6px); }
   .st-intro .big, .st-intro .hl { display: none; }
   .st-intro { gap: 0; }
 }
+
+/* ---------- opponent personalities ---------- */
+.sty-t { display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--s3); color: var(--ink); vertical-align: middle; }
+.sty-d { margin: 4px 0 6px; font-size: 14px; color: var(--ink); }
+.sty-l { margin-top: 6px; font-size: 13px; color: var(--mute); }
+.sty-l b { color: var(--pc); margin-right: 4px; }
+.sty-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; margin-top: 10px; }
+.sty-r { display: flex; gap: 10px; align-items: center; background: var(--s2); border-radius: 12px; padding: 10px 12px; }
+.sty-r .av { width: 34px; height: 34px; flex: none; }
+.sty-r b { display: block; font-size: 14px; }
+.sty-r small { color: var(--mute); font-size: 12px; }

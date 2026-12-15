@@ -8,7 +8,8 @@ const levels = (process.argv[4] || "normal").split(",");
 let r = 12345; AI.rand = () => ((r = (r * 1103515245 + 12345) >>> 0) / 4294967296);
 
 function play(seed) {
-  const players = Array.from({ length: NP }, (_, i) => ({ name: "P" + i, ai: true, level: levels[i % levels.length] }));
+  const styles = process.env.STYLES ? process.env.STYLES.split(",") : process.env.RANDSTYLE ? AI.pickStyles(NP, AI.rand) : [];
+  const players = Array.from({ length: NP }, (_, i) => ({ name: "P" + i, ai: true, level: levels[i % levels.length], style: styles[i] || null }));
   const s = E.newGame({ seed, players });
   let guard = 0;
   while (s.winner == null && guard++ < 20000) {
@@ -28,7 +29,7 @@ const res = { wins: Array(NP).fill(0), turns: [], rounds: [], timeouts: 0, winCa
 for (let g = 0; g < N; g++) {
   const s = play(1000 + g);
   if (s.winner == null) { res.stuck = (res.stuck || 0) + 1; continue; }
-  res.wins[s.winner]++; res.turns.push(s.turnCount); res.rounds.push(s.round);
+  res.wins[s.winner]++; { const k = s.players[s.winner].style || "none"; res.sw = res.sw || {}; res.sw[k] = (res.sw[k] || 0) + 1; } res.sp = res.sp || {}; s.players.forEach((p) => { const k = p.style || "none"; res.sp[k] = (res.sp[k] || 0) + 1; }); res.turns.push(s.turnCount); res.rounds.push(s.round);
   if (s.timeout) res.timeouts++;
   const w = s.players[s.winner]; res.winCash.push(E.cashTotal(w)); res.winDev.push(E.devCount(w));
    { const w = s.players[s.winner]; if ((w.fc||0) >= (w.fd||0)) res.cashLast++; else res.devLast++; } for (const k in s.stats.acts) (res.acts[k] = (res.acts[k]||0) + s.stats.acts[k]); for (const k in s.stats.banked) (res.bk[k] = (res.bk[k]||0) + s.stats.banked[k]); res.blocked += s.stats.blocked; res.rent += s.stats.rentPaid;
@@ -40,3 +41,4 @@ console.log("rounds  p10/median/p90:", q(res.rounds, .1), q(res.rounds, .5), q(r
 console.log("winner bank median:", q(res.winCash, .5), " paid/game: £" + (res.rent / N).toFixed(0) + "m");
 console.log("per game played/banked:", Object.keys(BG.ACTIONS).map((k) => k + " " + ((res.acts[k]||0)/N).toFixed(1) + "/" + ((res.bk[k]||0)/N).toFixed(1)).join(", "), " blocks:", (res.blocked/N).toFixed(1));
 console.log("winner's last condition met: cash " + (100*res.cashLast/N).toFixed(0) + "%, developments " + (100*res.devLast/N).toFixed(0) + "%");
+if (res.sp && Object.keys(res.sp).length > 1) console.log("win rate by style (fair share " + (100 / NP).toFixed(0) + "%):", Object.keys(res.sp).sort((a, b) => (res.sw[b] || 0) / res.sp[b] - (res.sw[a] || 0) / res.sp[a]).map((k) => k + " " + (100 * (res.sw[k] || 0) / res.sp[k]).toFixed(0) + "% (" + res.sp[k] + ")").join(", "));

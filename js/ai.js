@@ -12,6 +12,60 @@
     shark:  { lam: 0.8,  mu: 0.15, noise: 0, aware: true, wilds: true, depth: 2, width: 10, threat: 1 },
   };
   const W0 = { dev: 40, cash: 32, mix: 30, inc: 0.9, part: 0.8, oth: 0.35 };
+
+  // ---------- personalities ----------
+  // Ten opponents, each with their own style on top of the difficulty level. A game never has two of the same style.
+  // act: bonus for playing that action; rent: bonus for any rent card; bankAct / bankCash: bonus for banking;
+  // place / newGroup: bonus for placing property (in a group they don't have yet); you / leader: bonus for aiming at
+  // the human player / whoever is ahead; keepObj: extra value of holding a Planning Objection; block: readier to block
+  // (lowers the bar); threat: extra weight on a rival close to winning; noise: extra randomness; w: evaluation weights.
+  const STYLES = {
+    raider:    { name: "Ava",   title: "The Raider",    desc: "Takes properties whenever she can.", act: { gazump: 4, swap: 3.5, compulsory: 5 }, bankAct: -0.5 },
+    banker:    { name: "Kofi",  title: "The Banker",    desc: "Banks cash early and races to £20m.", w: { cash: 42, dev: 36 }, bankCash: 1.2, bankAct: 0.3 },
+    builder:   { name: "Priya", title: "The Builder",   desc: "Completes developments and upgrades them.", w: { dev: 50, cash: 26, part: 1.1 }, act: { approval: 5, penthouse: 5, gazump: -2, swap: -2, compulsory: -2, debt: -1.5 }, place: 1.5 },
+    landlord:  { name: "Leo",   title: "The Landlord",  desc: "Charges rent at every chance, often doubled.", w: { inc: 1.4 }, rent: 4, act: { review: 3, gazump: -1.5, swap: -1.5 }, bankAct: -1 },
+    guardian:  { name: "Mei",   title: "The Guardian",  desc: "Plays safe: keeps Planning Objections and blocks often.", keepObj: 4, block: 3, bankCash: 0.4, act: { gazump: -2.5, swap: -2.5, compulsory: -2, debt: -2.5, service: -1.5 }, w: { oth: 0.6 } },
+    hustler:   { name: "Tom",   title: "The Hustler",   desc: "Sends Bailiff Notices and Service Charges.", act: { debt: 6, service: 5, gazump: -1.5, swap: -1.5 }, bankAct: -1 },
+    hunter:    { name: "Zara",  title: "The Hunter",    desc: "Goes after whoever is winning.", threat: 1.5, leader: 5 },
+    gambler:   { name: "Sam",   title: "The Gambler",   desc: "Takes risks and draws extra cards.", act: { loan: 4 }, noise: 0.08, bankCash: -0.3 },
+    collector: { name: "Nia",   title: "The Collector", desc: "Starts lots of groups and plays wildcards cleverly.", w: { part: 1.0 }, newGroup: 1.0 },
+    rival:     { name: "Omar",  title: "The Rival",     desc: "Has it in for you: aims most attacks at you.", you: 5 },
+  };
+  AI.STYLES = STYLES;
+  const ST = (p) => STYLES[p.style] || {};
+  const WP = (p) => Object.assign({}, (LEVELS[p.level] || LEVELS.normal).w || W0, ST(p).w || {});
+  // Choose n different personalities. rand() is the game's own random source, so a Daily deal gets the same line-up.
+  AI.pickStyles = function (n, rand = Math.random) {
+    const keys = Object.keys(STYLES);
+    for (let i = keys.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [keys[i], keys[j]] = [keys[j], keys[i]]; }
+    return keys.slice(0, n);
+  };
+  // How much a move suits this player's style.
+  function styleBonus(s, pid, m) {
+    const p = s.players[pid], st = ST(p);
+    if (!p.style) return 0;
+    const c = C(m.card);
+    let b = 0;
+    if (m.type === "action") {
+      b += (st.act && st.act[c.act]) || 0;
+      if (BG.ACTIONS[c.act].rent) b += st.rent || 0;
+      if (m.review != null) b += (st.act && st.act.review) || 0;
+      if (m.target != null) {
+        const t = s.players[m.target];
+        if (st.you && !t.ai) b += st.you;
+        if (st.leader) {
+          const lead = (q) => E.devCount(q) * 8 + Math.min(E.cashTotal(q), BG.WIN_CASH) * 0.5;
+          const top = Math.max(...s.players.filter((q) => q.id !== pid).map(lead));
+          if (lead(t) >= top) b += st.leader;
+        }
+      }
+    } else if (m.type === "bank") b += c.kind === "money" ? st.bankCash || 0 : st.bankAct || 0;
+    else if (m.type === "place") {
+      b += st.place || 0;
+      if (st.newGroup && !p.sets.some((x) => x.group === m.group)) b += st.newGroup;
+    }
+    return b;
+  }
   AI.LEVELS = LEVELS;
   AI.rand = Math.random;
   let movedKey = null, moved = new Set();
@@ -34,9 +88,9 @@
     const complete = fr.filter((f) => f === 1).length;
     const partial = fr.filter((f) => f < 1).sort((a, b) => b - a);
     const need = Math.max(0, BG.WIN_SETS - complete);
-    const devProg = Math.min(complete, 3) + partial.slice(0, need).reduce((t, f) => t + f * f * ((LEVELS[p.level] || LEVELS.normal).w || W0).part, 0);
+    const W = WP(p);
+    const devProg = Math.min(complete, 3) + partial.slice(0, need).reduce((t, f) => t + f * f * W.part, 0);
     const devF = devProg / 3, cashF = Math.min(bank, BG.WIN_CASH) / BG.WIN_CASH;
-    const W = (LEVELS[p.level] || LEVELS.normal).w || W0;
     // banked action cards don't count for the goal but still shield cash from debts
     let sc = W.dev * devF + W.cash * cashF + W.mix * devF * cashF + W.inc * income + (W.oth != null ? W.oth : 0.35) * Math.min(other, 15) + Math.max(0, complete - 3) * 4 + 0.05 * Math.max(0, bank - 20);
     if (complete >= 3) sc += 15 * cashF;
@@ -50,7 +104,7 @@
     if (c.kind === "prop") return 1.5;
     if (c.kind === "wild") return 1.2;
     switch (c.act) {
-      case "objection": return 4.5;
+      case "objection": return 4.5 + (ST(p).keepObj || 0);
       case "compulsory": return s.players.some((o) => o.id !== p.id && o.sets.some(E.isComplete)) ? 3.5 : 2.5;
       case "approval": case "penthouse": return 1.5;
       default: return 1 + 0.15 * c.value;
@@ -63,7 +117,8 @@
     // Shark weighs a rival close to winning much more heavily (attack the leader, deny the last piece).
     const opp = s.players.filter((o) => o.id !== pid).map((o) => {
       let v = evalP(s, o, false);
-      if (L.threat) { const d = E.devCount(o), cash = Math.min(E.cashTotal(o), BG.WIN_CASH) / BG.WIN_CASH; v += L.threat * (d >= 2 ? 12 * cash + (d >= 3 ? 18 : 0) : 0); }
+      const th = (L.threat || 0) + (ST(s.players[pid]).threat || 0);
+      if (th) { const d = E.devCount(o), cash = Math.min(E.cashTotal(o), BG.WIN_CASH) / BG.WIN_CASH; v += th * (d >= 2 ? 12 * cash + (d >= 3 ? 18 : 0) : 0); }
       return v;
     });
     if (opp.some((v) => v >= 10000)) return -1e6;
@@ -190,7 +245,7 @@
     const r = E.apply(c, pid, m);
     if (!r.ok) return -Infinity;
     settle(c);
-    let v = evalFor(c, pid);
+    let v = evalFor(c, pid) + styleBonus(s, pid, m);
     if (m.type === "action" && m.target != null || (m.type === "action" && (C(m.card).act === "service" || BG.ACTIONS[C(m.card).act].rent === "all"))) {
       if (L.aware) {
         const ts = m.target != null ? [m.target] : E.opponents(s, pid);
@@ -232,7 +287,8 @@
       scored.sort((a, b) => b.v2 - a.v2);
     }
     let pick = scored[0];
-    if (L.noise && AI.rand() < L.noise) pick = scored[Math.floor(AI.rand() * Math.min(4, scored.length))];
+    const noise = (L.noise || 0) + (ST(p).noise || 0);
+    if (noise && AI.rand() < noise) pick = scored[Math.floor(AI.rand() * Math.min(4, scored.length))];
     if (pick.v <= endV + 0.01) return { type: "end" };
     if (pick.m.type === "moveWild") moved.add(pick.m.card);
     return pick.m;
@@ -247,7 +303,7 @@
       const a = simClone(s), b = simClone(s);
       E.apply(a, pid, { type: "object", yes: true }); settle(a);
       E.apply(b, pid, { type: "object", yes: false }); settle(b);
-      let yes = evalFor(a, pid) > evalFor(b, pid) + (L === LEVELS.easy ? 3 : 0.5);
+      let yes = evalFor(a, pid) > evalFor(b, pid) + (L === LEVELS.easy ? 3 : 0.5) - (ST(s.players[pid]).block || 0);
       if (L === LEVELS.easy && AI.rand() < 0.25) yes = !yes;
       return { type: "object", yes };
     }

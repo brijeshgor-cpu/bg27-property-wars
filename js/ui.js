@@ -12,7 +12,8 @@
     del(k) { try { localStorage.removeItem("bg27." + k); } catch (e) {} },
   };
 
-  const AI_NAMES = ["Ava", "Kofi", "Priya"];
+  // Opponents come from AI.STYLES: ten personalities, each with its own name and play style; a game never repeats a style.
+  const STY = (p) => (p && p.style && AI.STYLES[p.style]) || null;
   const MAX_AI = 3;
   const COLORS = ["#FF5A5F", "#4FC3F7", "#FFC145", "#3DDC97", "#B18CFF"];
   const LEVEL_NAME = { easy: "Easy", normal: "Normal", shark: "Shark" };
@@ -155,7 +156,7 @@
   function oppHTML(p) {
     const active = S.winner == null && shownTurn() === p.id, resp = isResponding(p.id);
     return `<button class="opp ${active ? "active" : ""} ${resp ? "responding" : ""}" data-seat="${p.id}" data-opp="${p.id}" style="--pc:${pcol(p.id)}">
-      <div class="o1"><span class="av">${esc(p.name[0])}</span><b>${esc(p.name)}</b><span class="ol ${resp ? "dec" : ""}">${active ? "Playing" : resp ? "Deciding" : LEVEL_NAME[p.level]}</span></div>
+      <div class="o1"><span class="av">${esc(p.name[0])}</span><b>${esc(p.name)}</b><span class="ol ${resp ? "dec" : ""}">${active ? "Playing" : resp ? "Deciding" : (STY(p) ? STY(p).title.replace(/^The /, "") : LEVEL_NAME[p.level])}</span></div>
       <div class="o2"><span class="oc"><b>£${E.cashTotal(p)}m</b> <i>cash</i></span><span><b>${E.devCount(p)}</b>/3 <i>dev</i></span><span class="oh" title="${plural(p.hand.length, "card")} in hand, not yet played"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="11" height="15" rx="2"/><path d="M9 3h9a2 2 0 0 1 2 2v12"/></svg><b>${p.hand.length}</b><i> in hand</i></span></div>
       <div class="sbars">${setBars(p)}</div>${(() => { const d = danger(p); return d.lv && S.winner == null ? `<div class="dg ${d.lv}" title="${d.long}"><svg viewBox="0 0 24 24"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg>${d.short}</div>` : ""; })()}</button>`;
   }
@@ -270,7 +271,7 @@
       const prev = PREV && PREV.steps.length ? `<div class="st-prev">Last turn, <b>${who(PREV.pid)}</b>: ${PREV.steps.map(shortOf).join(" · ")}</div>` : "";
       const dt = DL.drew == null ? (me ? "Make up to 3 plays, then End turn." : "Watch here: each play shows up one at a time.")
         : me ? `You drew ${plural(DL.drew, "card")}. Tap a card to play it: up to ${BG.PLAYS} plays, then End turn.` : `${esc(p.name)} drew ${plural(DL.drew, "card")} and has up to ${BG.PLAYS} plays.`;
-      body = `<div class="st-intro st-in"><span class="av big">${esc(p.name[0])}</span><div class="st-text"><div class="hl">${me ? "Your turn" : `<em>${esc(p.name)}</em>'s turn`}</div><div class="dt">${dt}</div>${prev}</div></div>` + warnHTML + (me || S.winner != null ? "" : `<div class="st-own"><div class="st-ol">${esc(p.name)}'s properties</div>${p.sets.length ? `<div class="st-sets">${p.sets.map((x) => setTile(x, pid)).join("")}</div>` : `<div class="empty">None yet.</div>`}</div>`);
+      body = `<div class="st-intro st-in"><span class="av big">${esc(p.name[0])}</span><div class="st-text"><div class="hl">${me ? "Your turn" : `<em>${esc(p.name)}</em>'s turn`}</div><div class="dt">${dt}</div>${!me && STY(p) ? `<div class="sty-l"><b>${STY(p).title}</b> ${STY(p).desc}</div>` : ""}${prev}</div></div>` + warnHTML + (me || S.winner != null ? "" : `<div class="st-own"><div class="st-ol">${esc(p.name)}'s properties</div>${p.sets.length ? `<div class="st-sets">${p.sets.map((x) => setTile(x, pid)).join("")}</div>` : `<div class="empty">None yet.</div>`}</div>`);
     } else {
       const s = DL.steps[DL.cur], tm = s.targets.includes(ME) && !me;
       body = `<div class="st-card" id="stCard">${cardHTML(s.card, { div: true })}</div>
@@ -692,7 +693,7 @@
 
   function oppFlow(pid) {
     const p = S.players[pid];
-    openSheet(`<h2>${esc(p.name)}</h2><p class="sub">${LEVEL_NAME[p.level]} AI · £${E.cashTotal(p)}m cash (£${E.bankTotal(p)}m bank) · ${E.devCount(p)}/3 developments · ${p.hand.length} cards in hand</p>${(() => { const d = danger(p); return d.lv ? `<div class="dgl ${d.lv}"><b>${d.lv === "r" ? "Close to winning" : "Getting close"}</b> ${d.long}</div>` : ""; })()}
+    openSheet(`<h2>${esc(p.name)}${STY(p) ? ` <span class="sty-t">${STY(p).title}</span>` : ""}</h2>${STY(p) ? `<p class="sty-d">${STY(p).desc}</p>` : ""}<p class="sub">${LEVEL_NAME[p.level]} AI · £${E.cashTotal(p)}m cash (£${E.bankTotal(p)}m bank) · ${E.devCount(p)}/3 developments · ${p.hand.length} cards in hand</p>${(() => { const d = danger(p); return d.lv ? `<div class="dgl ${d.lv}"><b>${d.lv === "r" ? "Close to winning" : "Getting close"}</b> ${d.long}</div>` : ""; })()}
       ${(() => { const L = DL && DL.pid === pid && DL.steps.length ? [DL, "This turn"] : PREV && PREV.pid === pid ? [PREV, "Last turn"] : (LAST[pid] ? [LAST[pid], "Their last turn"] : null); return L ? `<div class="sect">${L[1]}</div><div class="opts">${L[0].steps.map((x) => `<div class="opt" style="cursor:default">${cardHTML(x.card, { div: true, sm: true })}<span>${headline(pid, x)}<small>${detailOf(x)}</small></span></div>`).join("")}</div>` : ""; })()}
       <div class="sect">Developments</div>
       <div class="sets">${p.sets.length ? p.sets.map((x) => setTile(x, pid)).join("") : `<div class="empty">No properties yet.</div>`}</div>
@@ -924,8 +925,8 @@
         <p>${g.deck.join(", ")}</p></div>`).join("");
   }
   function showHelp(tab = "basics") {
-    const tabs = [["basics", "How to play"], ["cards", "Card glossary"], ["groups", "Groups"]];
-    const body = tab === "cards" ? helpCards() : tab === "groups" ? helpGroups() : helpBasics();
+    const tabs = [["basics", "How to play"], ["cards", "Cards"], ["groups", "Groups"], ["opps", "Opponents"]];
+    const body = tab === "cards" ? helpCards() : tab === "groups" ? helpGroups() : tab === "opps" ? helpOpps() : helpBasics();
     openSheet(`<div class="rules help"><h2>Help</h2><div class="seg" style="margin:10px 0 6px">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("")}</div>${body}</div>
       <div class="acts"><button class="btn" data-x>Close</button></div>`, (sh) => {
       sh.classList.add("wide");
@@ -941,6 +942,10 @@
     });
   }
   const showRules = () => showHelp("basics");
+  function helpOpps() {
+    return `<p class="sub">Your opponents are picked at random from these ten, and no two in a game share a style. Each plays to their style on top of the difficulty you chose: Easy makes more mistakes, Shark plans two plays ahead.</p>
+      <div class="sty-list">${Object.values(AI.STYLES).map((x, i) => `<div class="sty-r"><span class="av" style="background:${["#4FC3F7", "#FFC145", "#3DDC97", "#9C8CFF", "#FF8FC4", "#FF9F43", "#FF5A5F", "#2EC4B6", "#A6D94B", "#C8A27A"][i]};color:#111">${x.name[0]}</span><div><b>${x.name} <span class="sty-t">${x.title}</span></b><small>${x.desc}</small></div></div>`).join("")}</div>`;
+  }
   function showLog() {
     let last = -1;
     const items = S.log.slice().reverse().map((l) => { let h = ""; if (l.n !== last) { h = `<div class="tn">Turn ${l.n}</div>`; last = l.n; } return h + `<div>${esc(l.t)}</div>`; }).join("");
@@ -985,7 +990,8 @@
     lastOpts = opts;
     const n = Math.max(1, Math.min(MAX_AI, +opts.opps || 3));
     const seed = daily ? E.seedFrom("bg27-" + todayStr()) : (Math.random() * 2 ** 32) >>> 0;
-    const players = [{ name: opts.name || "You", ai: false }].concat(AI_NAMES.slice(0, n).map((nm) => ({ name: nm, ai: true, level: opts.level })));
+    let r = seed || 1; const rand = () => ((r = (Math.imul(r, 1103515245) + 12345) >>> 0) / 4294967296);
+    const players = [{ name: opts.name || "You", ai: false }].concat(AI.pickStyles(n, rand).map((k) => ({ name: AI.STYLES[k].name, ai: true, level: opts.level, style: k })));
     const first = seed % (n + 1);
     S = E.newGame({ seed, players, first });
     S.daily = !!daily;
