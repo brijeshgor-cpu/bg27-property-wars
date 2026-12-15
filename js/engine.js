@@ -15,6 +15,8 @@
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd(s) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
+  // A fresh random 32-bit number from the device (crypto when available), for anything that must not be predictable.
+  E.freshSeed = () => { try { return G.crypto.getRandomValues(new Uint32Array(1))[0] >>> 0; } catch (e) { return (Math.random() * 2 ** 32) >>> 0; } };
   E.seedFrom = (str) => { let h = 2166136261; for (const ch of String(str)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 
   // ---------- helpers ----------
@@ -76,6 +78,9 @@
     for (let i = 0; i < n; i++) {
       if (!s.deck.length) {
         if (!s.discard.length) break;
+        // A reshuffle uses fresh randomness, so the new pile can't be worked out from the start of the game
+        // (the Daily deal keeps its seed so everyone gets the same game that day).
+        if (!s.daily) s.rng = E.freshSeed();
         s.deck = shuffle(s, s.discard); s.discard = [];
         log(s, "The discard pile was shuffled into a new draw pile.");
       }

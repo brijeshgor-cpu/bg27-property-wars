@@ -158,7 +158,20 @@
     }
     return c;
   }
-  const simClone = (s) => { const c = E.clone(s); c.sim = true; c.log = []; c.events = []; return c; };
+  // The AI thinks ahead on a copy of the game in which everything it can't see is scrambled: the draw pile and the
+  // other players' hands are pooled, shuffled and dealt back in the same numbers. So no look-ahead can use a card it
+  // hasn't seen; it only knows how many cards each opponent holds and which cards are already out in the open.
+  const simClone = (s, pid) => {
+    const c = E.clone(s); c.sim = true; c.log = []; c.events = [];
+    if (pid == null) return c;
+    const others = c.players.filter((p) => p.id !== pid);
+    const pool = c.deck.concat(...others.map((p) => p.hand));
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(AI.rand() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    others.forEach((p) => { p.hand = pool.splice(0, p.hand.length); });
+    c.deck = pool;
+    c.rng = (AI.rand() * 2 ** 32) >>> 0;
+    return c;
+  };
 
   // Chance a target is holding a Planning Objection, from cards we can't see.
   function pObj(s, pid, t) {
@@ -237,7 +250,7 @@
 
   function valueOf(s, pid, m, base) {
     const p = s.players[pid], L = LEVELS[p.level] || LEVELS.normal;
-    const c = simClone(s);
+    const c = simClone(s, pid);
     if (m.type === "action" && C(m.card).act === "loan") {
       // Drawing is hidden information: value it as two average cards rather than peeking at the pile.
       return base - handVal(s, p, m.card) + 2 * 2.2;
@@ -274,7 +287,7 @@
     if (L.depth > 1 && s.plays < BG.PLAYS - 1) {
       scored.slice(0, L.width || 6).forEach((x) => {
         if (x.m.type === "action" && C(x.m.card).act === "loan") return;
-        const c = simClone(s);
+        const c = simClone(s, pid);
         if (!E.apply(c, pid, x.m).ok) return;
         settle(c);
         if (c.winner != null || c.turn !== pid) return;
@@ -300,7 +313,7 @@
     if (pr.kind === "discard") return { type: "discard", cards: chooseDiscard(s, pid, pr.n) };
     if (pr.kind === "object") {
       const L = LEVELS[s.players[pid].level] || LEVELS.normal;
-      const a = simClone(s), b = simClone(s);
+      const a = simClone(s, pid), b = simClone(a);
       E.apply(a, pid, { type: "object", yes: true }); settle(a);
       E.apply(b, pid, { type: "object", yes: false }); settle(b);
       let yes = evalFor(a, pid) > evalFor(b, pid) + (L === LEVELS.easy ? 3 : 0.5) - (ST(s.players[pid]).block || 0);

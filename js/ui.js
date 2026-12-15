@@ -1027,7 +1027,7 @@
   function startGame(opts, daily) {
     lastOpts = opts;
     const n = Math.max(1, Math.min(MAX_AI, +opts.opps || 3));
-    const seed = daily ? E.seedFrom("bg27-" + todayStr()) : (Math.random() * 2 ** 32) >>> 0;
+    const seed = daily ? E.seedFrom("bg27-" + todayStr()) : E.freshSeed();
     let r = seed || 1; const rand = () => ((r = (Math.imul(r, 1103515245) + 12345) >>> 0) / 4294967296);
     const players = [{ name: opts.name || "You", ai: false }].concat(AI.pickStyles(n, rand).map((k) => ({ name: AI.STYLES[k].name, ai: true, level: opts.level, style: k })));
     const first = seed % (n + 1);

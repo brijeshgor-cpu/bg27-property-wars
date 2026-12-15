@@ -83,6 +83,12 @@ never reached it.
   time it opens online.
 
 ## Opponents
+**Fair play.** Every game is shuffled with fresh randomness from your device, and so is every reshuffle of the discard
+pile. The AI never sees your hand, the other AIs' hands or the draw pile: when it thinks ahead it uses a copy of the game
+in which all hidden cards are scrambled, so it only knows what's on the table, what's been played and how many cards each
+player holds. The Daily deal is the one exception: its opening deal comes from the date, so everyone gets the same start
+that day.
+
 Each game picks 1–3 opponents at random from ten personalities; no two in a game share a style. Styles sit on top of
 the difficulty (Easy, Normal, Shark). Defined in `js/ai.js` (`STYLES`).
 
