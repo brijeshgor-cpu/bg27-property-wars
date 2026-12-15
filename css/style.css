@@ -532,3 +532,22 @@ button.card:hover { transform: translateY(-6px); }
 .opp .o2 .oh svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; flex: none; }
 .opp .o2 .oh b { color: var(--ink); }
 .opp.active .o2 .oh, .opp.active .o2 .oh b { color: var(--dark); }
+
+/* Phones: the play panel takes only the room its content needs (it used to stretch to fill the screen, leaving a big
+   empty panel at the start of a turn); your table takes the rest, so it sits higher. */
+@media (max-width: 760px) {
+  .stage { flex: 0 0 auto; min-height: 0; }
+  .st-body { flex: 0 0 auto; }
+  .me { flex: 1 0 auto; align-content: start; }
+}
+/* Small phones (iPhone SE): the Menu button shows its icon only, so the turn label fits. */
+@media (max-width: 380px) {
+  .icon.lab { padding: 0; width: 40px; justify-content: center; }
+  .icon.lab span { display: none; }
+}
+.goal .gt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Phones: the panel header already names whose turn it is, so the intro drops its big avatar and repeated heading. */
+@media (max-width: 760px) {
+  .st-intro .big, .st-intro .hl { display: none; }
+  .st-intro { gap: 0; }
+}
