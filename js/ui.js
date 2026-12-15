@@ -156,7 +156,7 @@
     const active = S.winner == null && shownTurn() === p.id, resp = isResponding(p.id);
     return `<button class="opp ${active ? "active" : ""} ${resp ? "responding" : ""}" data-seat="${p.id}" data-opp="${p.id}" style="--pc:${pcol(p.id)}">
       <div class="o1"><span class="av">${esc(p.name[0])}</span><b>${esc(p.name)}</b><span class="ol ${resp ? "dec" : ""}">${active ? "Playing" : resp ? "Deciding" : LEVEL_NAME[p.level]}</span></div>
-      <div class="o2"><span class="oc"><b>£${E.cashTotal(p)}m</b> <i>cash</i></span><span><b>${E.devCount(p)}</b>/3 <i>dev</i></span><span class="oh">${plural(p.hand.length, "card")}</span></div>
+      <div class="o2"><span class="oc"><b>£${E.cashTotal(p)}m</b> <i>cash</i></span><span><b>${E.devCount(p)}</b>/3 <i>dev</i></span><span class="oh" title="${plural(p.hand.length, "card")} in hand, not yet played"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="11" height="15" rx="2"/><path d="M9 3h9a2 2 0 0 1 2 2v12"/></svg><b>${p.hand.length}</b><i> in hand</i></span></div>
       <div class="sbars">${setBars(p)}</div>${(() => { const d = danger(p); return d.lv && S.winner == null ? `<div class="dg ${d.lv}" title="${d.long}"><svg viewBox="0 0 24 24"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg>${d.short}</div>` : ""; })()}</button>`;
   }
   function goalsHTML() {

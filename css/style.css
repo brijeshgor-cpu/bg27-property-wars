@@ -390,7 +390,7 @@ button.card:hover { transform: translateY(-6px); }
   .opp .o1 b { font-size: 12px; }
   .opp .ol { display: none; }
   .opp .o2 { gap: 6px; font-size: 12px; }
-  .opp .o2 .oh, .opp .o2 i { display: none; }
+  .opp .o2 i { display: none; }
   .sb i { width: 6px; height: 5px; }
   .stage { padding: 12px; gap: 10px; border-radius: 16px; min-height: 190px; }
   .st-head .av { width: 28px; height: 28px; font-size: 13px; }
@@ -526,3 +526,9 @@ button.card:hover { transform: translateY(-6px); }
 .st-body:has(.st-dg) .st-dg { margin-top: 6px; }
 @media (max-width: 700px) { .st-body:has(.st-dg) .st-intro .big { display: none; } }
 .dgl span b { color: var(--ink); margin: 0; }
+
+/* Cards in hand on each opponent chip (all screens; phones show the icon and number). */
+.opp .o2 .oh { display: inline-flex; align-items: center; gap: 3px; color: var(--mute); }
+.opp .o2 .oh svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; flex: none; }
+.opp .o2 .oh b { color: var(--ink); }
+.opp.active .o2 .oh, .opp.active .o2 .oh b { color: var(--dark); }
