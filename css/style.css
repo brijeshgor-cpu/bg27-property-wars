@@ -562,3 +562,9 @@ button.card:hover { transform: translateY(-6px); }
 .sty-r .av { width: 34px; height: 34px; flex: none; }
 .sty-r b { display: block; font-size: 14px; }
 .sty-r small { color: var(--mute); font-size: 12px; }
+
+/* Phones: hand cards grow to fill the free space (fitHand() sets --hz); two rows when that makes them bigger. */
+.hand.fit .card { zoom: var(--hz, 1); }
+.hand.fit { gap: 8px; }
+.hand.rows2 { flex-wrap: wrap; overflow-x: visible; justify-content: flex-start; }
+@media (max-width: 760px) { .stage { justify-content: center; } }

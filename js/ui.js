@@ -165,6 +165,42 @@
     return `<button class="goal" id="gDev"><div class="gt"><span>Developments</span><b>${dev}<small> / 3</small></b></div><div class="dots">${[0, 1, 2].map((i) => `<i class="${i < dev ? "on" : ""}"></i>`).join("")}</div></button>
       <button class="goal" id="gBank"><div class="gt"><span>Cash${bank > cash ? ` <small>· bank £${bank}m</small>` : ""}</span><b>£${cash}m<small> / £20m</small></b></div><div class="bar"><i style="width:${Math.min(100, (cash / BG.WIN_CASH) * 100)}%"></i></div></button>`;
   }
+  // Phones: grow the hand cards (and use two rows when that's bigger) to fill the space between your table and the
+  // bottom of the screen. The play panel holds its tallest size so far, so cards don't resize as plays come and go.
+  let fitQ = 0, stageMax = 0;
+  function fitHand() {
+    cancelAnimationFrame(fitQ);
+    fitQ = requestAnimationFrame(() => {
+      const hand = $("#hand"), hb = $("#handbar"), sets = $("#mySets"), stage = $("#stage");
+      if (!hand || !S || $("#game").classList.contains("hidden")) return;
+      const cards = [...hand.children].filter((c) => c.classList.contains("card"));
+      const phone = innerWidth <= 760;
+      if (!phone) { stage.style.minHeight = ""; hand.style.removeProperty("--hz"); hand.classList.remove("rows2", "fit"); return; }
+      // The panel keeps its tallest size so far, so nothing below it moves mid-turn.
+      stage.style.minHeight = ""; stageMax = Math.max(stageMax, stage.offsetHeight, 200); stage.style.minHeight = stageMax + "px";
+      if (!cards.length) return;
+      hand.classList.remove("fit", "rows2"); // measure at normal size (no paint happens in between)
+      const cw = cards[0].offsetWidth, ch = cards[0].offsetHeight;
+      const top = sets.getBoundingClientRect().bottom + scrollY;
+      const rest = hb.offsetHeight - hand.offsetHeight; // handbar without the cards
+      const H = innerHeight - top - rest - 14, W = hand.clientWidth, gap = 8;
+      let best = { z: 1, rows: 1 };
+      for (const rows of [1, 2]) {
+        const per = Math.ceil(cards.length / rows);
+        if (rows === 2 && cards.length < 4) continue;
+        const z = Math.min((W - (per - 1) * gap) / (per * cw), (H - (rows - 1) * gap) / (rows * ch), 1.8);
+        if (z > best.z + 0.05) best = { z, rows };
+      }
+      // One scrolling row of bigger cards, as long as about 3½ cards stay in view.
+      const zs = Math.min(H / ch, W / (3.5 * cw + 3 * gap), 1.8);
+      if (cards.length > 3 && zs > best.z + 0.05) best = { z: zs, rows: 1 };
+      const z = Math.floor(best.z * 100) / 100;
+      hand.classList.toggle("fit", z > 1);
+      hand.classList.toggle("rows2", z > 1 && best.rows === 2);
+      if (z > 1) hand.style.setProperty("--hz", z); else hand.style.removeProperty("--hz");
+    });
+  }
+  addEventListener("resize", () => { stageMax = 0; fitHand(); });
   function render() {
     if (!S) return;
     const mine = S.turn === ME, sh = shownTurn();
@@ -188,6 +224,7 @@
     setHTML($("#plays"), mine && S.winner == null ? [0, 1, 2].map((i) => `<i class="${i < used ? "used" : ""}"></i>`).join("") + `<span>&nbsp;${BG.PLAYS - used} ${BG.PLAYS - used === 1 ? "play" : "plays"} left</span>` : `<span>Your hand · ${me.hand.length}</span>`);
     setHTML($("#hint"), hint());
     dangerAlerts();
+    fitHand();
     const pb = $("#btnPause"); pb.classList.toggle("on", paused); pb.setAttribute("aria-label", paused ? "Paused: tap to resume" : "Pause");
     $("#btnEnd").disabled = !(mine && !S.prompt && !S.action && S.winner == null);
     $("#btnEnd").classList.toggle("primary", mine && !S.prompt);
@@ -283,6 +320,7 @@
     setHTML($("#stRes"), s ? s.res.map((r) => `<span class="${r.c}">${r.t}</span>`).join("") : "");
     setHTML($("#stSteps"), DL.steps.map((s, i) => `<li class="${i === DL.cur ? "cur" : ""}"><span>${i + 1}</span><em>${shortOf(s)}</em></li>`).join(""));
     const cur = $("#stSteps .cur"); if (cur && fresh) cur.scrollIntoView({ block: "nearest", inline: "nearest" });
+    fitHand();
   }
   function addRes(c, t) {
     if (!DL || !DL.steps.length) return;
